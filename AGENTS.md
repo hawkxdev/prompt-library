@@ -4,7 +4,7 @@
 
 This root is the complete project boundary and has one Git root. Read `README.md`, `docs/knowledge-index.md`, `specs/README.md` and the assigned requirement owners before substantive work. Use `.agents/skills/project-development/SKILL.md` for local engineering and checks; use `.agents/skills/library-portability/SKILL.md` for transfer changes and verification. Read each selected skill's linked owners and references. Reuse completed reads.
 
-The owner's local lead loads `private/skills/project-brain/SKILL.md` and its references first, then `private/memory/handoff.md` and the assignment. Repository-only participants use the public sources above and must not depend on that private context. Missing private inputs block only the operations requiring them; historical handoffs do not authorize resuming held work.
+Use the repository sources above for shared work. The current whole-library transfer acceptance task is tracked in [issue #1](https://github.com/hawkxdev/prompt-library/issues/1). Live verification that requires private inputs or owner-operated devices needs a separate assignment and access to those inputs.
 
 The selected process is repository based with direct local harness execution. Run implementation, tests, linters and builds locally. Do not launch or restore GitHub Actions execution. Keep product acceptance, organizational verification, Git delivery, device installation and distribution separate.
 
@@ -12,7 +12,7 @@ The selected process is repository based with direct local harness execution. Ru
 
 `src/` is the intact Flutter package, including its `test/`, `integration_test/`, iOS and macOS targets. Root `tests/` holds Python tooling checks; `scripts/` holds project utilities. Requirements navigation is in `specs/README.md`; documentation navigation is in `docs/knowledge-index.md`. `.agents/skills/` is a real directory containing public project skills and separately excluded private local skills.
 
-Private files are physically owned by `private/`: local skills in `private/skills/`, their provenance in `private/skills.manifest`, continuity in `private/memory/` and OMP configuration in `private/omp/`. Standard discovery paths may be ignored relative links to these owners; `.agents/skills/` itself remains a real directory with real public skill directories. Keep the private files and adapters available locally, but exclude both from GitHub and application packages. Update private files at their physical owner rather than replacing an adapter. Ignoring a tracked file does not remove it from the index or published history.
+Keep local-only context and its discovery links out of GitHub and application packages. Keep `.agents/skills/` and its public skill directories usable from a repository checkout. Ignoring a tracked file does not remove it from the index or published history.
 
 `docs/` contains only the selected public documents listed in `docs/knowledge-index.md`. Internal plans, agent requests, review reports, research artifacts, incident histories and accounting originals remain local. Public skills and shared requirements must not depend on that internal archive. Classify each new document before Git delivery rather than treating the directory name as publication approval.
 
@@ -23,7 +23,7 @@ Private files are physically owned by `private/`: local skills in `private/skill
 - Keep the unfinished portability acceptance on its separate branch. Organizational work neither accepts that product work nor authorizes its live acceptance.
 - Do not change package imports, bundle identifiers, minimum targets, signing, capabilities, database schema or dependency locks as a relocation side effect.
 - Private canonical knowledge, its helpers and provenance are local only and never enter project Git delivery. Retained local expertise is restored separately from clone; do not remove required local coverage just because it is ignored.
-- External projections and remotes need their own exact audience and delivery contract. `private/` and runtime data do not enter any remote or application package.
+- External projections and remotes need their own exact audience and delivery contract. Local-only material and runtime data stay outside remotes and application packages.
 - Time logs and aggregates change only on an explicit accounting instruction; organizational work grants none.
 - A brief commit belongs to the root repository and uses lowercase throughout. Separate unrelated topics; inspect staged hunks and verify intermediate commits in isolation.
 

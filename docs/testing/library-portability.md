@@ -1,16 +1,16 @@
 # Portability verification contract
 
-This is the repository-accessible contract for whole-library transfer acceptance. Read the [format](../data/library-document-format.md), [architecture](../architecture/library-transfer.md), [development guide](../development.md) and assigned task first. The file-backed journey, guarded platform journey and limit-document generator are provided on `feature/library-portability-repo2`, separately from `main`. Their paths below refer to that continuation branch. This document does not certify a fresh passing run or complete live device acceptance.
+Track the status of whole-library transfer acceptance in [issue #1](https://github.com/hawkxdev/prompt-library/issues/1). Read the [format](../data/library-document-format.md), [architecture](../architecture/library-transfer.md) and [development guide](../development.md) for the behavior and verification environment. Acceptance requires evidence for the exact revision and platforms tested.
 
 ## Automated layers
 
-| Layer | Entry | What it can establish |
+| Layer | Test entry or setup | What it can establish |
 |---|---|---|
 | Codecs and plans | `src/test/library/transfer/` | Strict input validation, exact export, row outcomes and immutable previews |
 | Repository | `src/test/library/data/drift_library_repository_test.dart` | Full-snapshot freshness, atomic replacement/import and rollback |
 | Controller and callers | `src/test/library/presentation/transfer/` and affected desktop/mobile tests | Backup gates, cancellation, maintenance, view reset and keyword editing intent |
-| File-backed journey | `src/test/acceptance/library_portability_test.dart` | Transfer through production controllers across two temporary databases, including reopening |
-| Guarded platform journey | `src/integration_test/library_portability_journey_test.dart` | Platform execution of the temporary file-backed journey, with a guard against application-support paths |
+| File-backed journey | Host test using two temporary on-disk databases | Transfer through production controllers, including reopening |
+| Guarded platform journey | Platform integration test using temporary on-disk databases | Platform execution of the file-backed journey, with a guard against application-support paths |
 | Native adapters | macOS/iOS `RunnerTests` and channel integration tests | Native registration, lifecycle and file-flow contracts |
 
 The host journey must cover A -> B export/restoration, B -> A replacement of nonempty data, complete preview differences, exact keyword preservation after title-only edits, verified external backup, cancellation followed by a refused apply, restoration of the previous backup and rollback after a forced mid-transaction failure. Markdown verification compares each original body with its fenced export.
@@ -36,7 +36,7 @@ The following 16 items remain required. A checkmark needs actual version-bound e
 7. **macOS -> iPhone:** move the JSON export through an authorized local transfer, enter airplane mode, restore, terminate and restart the app, then compare copied database state independently. Empty restoration needs no external backup; a nonempty receiver still requires verified replacement protection.
 8. **iPhone -> macOS:** while offline, change only titles on entries with empty and padded keyword values. Export locally, transfer after connectivity returns, replace the macOS library behind a verified backup, restart and compare complete states and exact keywords.
 9. **Unavailable cloud input:** while offline, select an input that exists only in iCloud Drive. Record the actual picker/application outcome and establish unchanged library state. Do not claim accepted cloud-provider operation.
-10. **Limit and recovery:** use the repository generator for a representative document of exactly 33 554 432 bytes with 2048 entries, categories and tags. Preserve a verified copy of the real library, replace it with the limit document, then restore the real library through the application's required verified backup of the nonempty limit library. Record time and responsiveness for each step, and compare final state with the initial copy. System termination, a hung interface or insufficient backup space stops dependent acceptance; direct database writes to recover a device require a separate decision.
+10. **Limit and recovery:** use a generated representative document of exactly 33 554 432 bytes with 2048 entries, categories and tags. Preserve a verified copy of the real library, replace it with the limit document, then restore the real library through the application's required verified backup of the nonempty limit library. Record time and responsiveness for each step, and compare final state with the initial copy. System termination, a hung interface or insufficient backup space stops dependent acceptance; direct database writes to recover a device require a separate decision.
 11. **iPhone accessibility:** verify VoiceOver and maximum text size throughout transfer, then restore the previous setting.
 12. **iPad compatibility:** restore into an empty iPad simulator library and export through the real system flow. Treat this as compatibility, then remove only task-owned synthetic and real input data from the simulator.
 13. **Result record:** record measurements, build modes, revisions and whether each observation was directly observed or reported by the owner. Keep iOS 15 runtime, working cloud/third-party providers, physical iPad, distribution and live macOS large-text verification explicitly unverified unless separately proven. Publish only an authorized sanitized result; raw evidence remains private.
