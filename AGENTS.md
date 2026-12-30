@@ -20,7 +20,7 @@ Keep local-only context and its discovery links out of GitHub and application pa
 
 - Do not create nested Git repositories, gitlinks or submodules.
 - Preserve unrelated dirty work, local data, original refs and unfinished branches. Do not switch another active checkout or overwrite its changes.
-- Keep the unfinished portability acceptance on its separate branch. Organizational work neither accepts that product work nor authorizes its live acceptance.
+- Retain historical work as local refs and ignored private evidence without keeping separate working copies. Organizational work does not resume or accept prior product work.
 - Do not change package imports, bundle identifiers, minimum targets, signing, capabilities, database schema or dependency locks as a relocation side effect.
 - Private canonical knowledge, its helpers and provenance are local only and never enter project Git delivery. Retained local expertise is restored separately from clone; do not remove required local coverage just because it is ignored.
 - External projections and remotes need their own exact audience and delivery contract. Local-only material and runtime data stay outside remotes and application packages.
