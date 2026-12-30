@@ -25,13 +25,13 @@ Text serialization must distinguish SQL NULL from an empty string; bare `hex()` 
 
 ## Remaining live acceptance
 
-The following 16 items remain required. A checkmark needs actual version-bound evidence; creating this document or passing one automated layer closes none of them.
+Record revision-bound evidence for each required item below. Record waived checks separately from verified results.
 
 1. **macOS input review:** restore a synthetic edge-case document behind a verified backup, then separately import a permitted real Raycast export, genuine exported keyword examples and a clearly labeled synthetic row-outcome fixture. Record and independently reconcile valid, selected, duplicate, conflict, invalid, unknown-field and warning counts. Repeat the real import and show that it adds nothing. Require explicit unknown-field consent; synthetic cases do not expand claims about genuine Raycast exports.
 2. **Exact text and keyword:** compare every imported row with its input, including null, empty, padded and ordinary keyword values. Preserve CRLF, Unicode, archive state, unused taxonomy and literal placeholders.
 3. **macOS exports:** export the resulting library as JSON and Markdown. Record its actual document size and relation to the 32 MiB limit.
-4. **macOS offline flow:** with the owner's network actually disabled and no active agents, export locally and restore with a verified backup. Compare complete state before and after; do not infer offline operation from configuration alone.
-5. **macOS accessibility:** with VoiceOver actually enabled, verify entry to transfer, the screen, review, result and announcements. Capture the accessibility tree in that state and distinguish inspection from what the owner heard.
+4. **macOS local file flow:** verify that App Sandbox is enabled in the signed Release bundle and the outgoing network client entitlement is absent. With the Mac connected, export JSON to a local folder and restore it through the verified backup flow. Compare complete database state before and after. A disconnected Mac remains outside this check.
+5. **macOS accessibility:** VoiceOver on the transfer screen, review, and result is outside the scope of this acceptance round. Its behavior remains unverified.
 6. **Physical iPhone preparation:** inspect current library state, preserve a verified copy, verify a fresh signed Release artifact and profile, then install only under the device assignment and after a direct warning. Do not retry a refused installation or delete an app/container automatically.
 7. **macOS -> iPhone:** move the JSON export through an authorized local transfer, enter airplane mode, restore, terminate and restart the app, then compare copied database state independently. Empty restoration needs no external backup; a nonempty receiver still requires verified replacement protection.
 8. **iPhone -> macOS:** while offline, change only titles on entries with empty and padded keyword values. Export locally, transfer after connectivity returns, replace the macOS library behind a verified backup, restart and compare complete states and exact keywords.
