@@ -3,6 +3,8 @@ import FlutterMacOS
 
 @main
 class AppDelegate: FlutterAppDelegate {
+  var terminationWindowsProvider: () -> [NSWindow] = { NSApp.windows }
+
   override func applicationShouldTerminateAfterLastWindowClosed(
     _ sender: NSApplication
   ) -> Bool {
@@ -17,8 +19,12 @@ class AppDelegate: FlutterAppDelegate {
   }
 
   override func applicationWillTerminate(_ notification: Notification) {
-    handleTermination(windows: NSApp.windows)
-    super.applicationWillTerminate(notification)
+    handleTermination(windows: terminationWindowsProvider())
+    if FlutterAppDelegate.instancesRespond(
+      to: #selector(NSApplicationDelegate.applicationWillTerminate(_:))
+    ) {
+      super.applicationWillTerminate(notification)
+    }
   }
 
   override func applicationSupportsSecureRestorableState(

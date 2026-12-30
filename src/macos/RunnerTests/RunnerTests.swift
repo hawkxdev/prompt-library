@@ -515,6 +515,18 @@ extension RunnerTests {
     XCTAssertEqual(window.showFullCalls, 1)
     XCTAssertEqual(window.shutdownCalls, 1)
   }
+
+  func testAppDelegateApplicationWillTerminateCompletesWithoutException() {
+    let delegate = AppDelegate()
+    let window = TrackingMainFlutterWindow()
+    delegate.terminationWindowsProvider = { [window] }
+
+    delegate.applicationWillTerminate(
+      Notification(name: NSApplication.willTerminateNotification)
+    )
+
+    XCTAssertEqual(window.shutdownCalls, 1)
+  }
 }
 
 @MainActor
