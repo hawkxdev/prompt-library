@@ -2,7 +2,7 @@
 
 PromptLibrary is a local Flutter application for storing prompts and reusable text on macOS and iPhone. Search your library, copy exact text, and move entries between devices using portable files.
 
-The project is in development. Cross-device portability acceptance in the agreed scope is closed in [issue #1](https://github.com/hawkxdev/prompt-library/issues/1); the [known limitations](docs/known-limitations.md) describe unverified surfaces and reported defects.
+The project is in development. Cross-device portability acceptance in the agreed scope is closed in [issue #1](https://github.com/hawkxdev/prompt-library/issues/1); the [known limitations](docs/known-limitations.md) describe product boundaries and unverified surfaces.
 
 ## Who it is for
 
