@@ -2,7 +2,7 @@
 
 PromptLibrary is a local Flutter application for storing prompts and reusable text on macOS and iPhone. Search your library, copy exact text, and move entries between devices using portable files.
 
-The project is in development. Cross-device portability acceptance is still in progress; the [known limitations](docs/known-limitations.md) describe unverified surfaces and reported defects.
+The project is in development. Cross-device portability acceptance in the agreed scope is closed in [issue #1](https://github.com/hawkxdev/prompt-library/issues/1); the [known limitations](docs/known-limitations.md) describe unverified surfaces and reported defects.
 
 ## Who it is for
 
@@ -16,7 +16,7 @@ The transfer feature connects user workflows, data rules and acceptance criteria
 - [Transfer workflow](docs/architecture/library-transfer.md): import review, duplicate and conflict handling, verified backups and atomic library replacement.
 - [Acceptance criteria](docs/testing/library-portability.md): automated, native and live scenarios, with explicit verification boundaries.
 
-Live cross-device portability acceptance remains in progress.
+The agreed cross-device portability acceptance round is closed in [issue #1](https://github.com/hawkxdev/prompt-library/issues/1); unverified surfaces remain listed in [known limitations](docs/known-limitations.md).
 
 ## Features
 
@@ -24,7 +24,8 @@ Live cross-device portability acceptance remains in progress.
 - Search and filter the library, then copy an entry without changing its text.
 - Open compact keyboard search on macOS with a configurable global shortcut.
 - Copy with one tap on iPhone; open details, edit entries or use system sharing.
-- Export the whole library as JSON or readable Markdown, restore a JSON backup, and import Raycast snippets with a review of each row.
+- Order active prompt lists by most recent copy first and record local usage aggregates and a copy event log without logging prompt bodies.
+- Export the whole library as JSON or readable Markdown, restore a JSON backup, import Raycast snippets with a review of each row, and replace the library from a local Markdown prompt folder on macOS.
 
 The [application guide](src/README.md) describes controls, platform behavior and verification limits. iPad is a compatibility target; an optimized iPad interface is not claimed. App Store, TestFlight and notarized distribution are not provided by the current acceptance record.
 
@@ -92,7 +93,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for bug reports, focused changes and loca
 
 ## Data and platform limits
 
-The library is stored locally. Exported JSON and Markdown are unencrypted and contain library text; protect them accordingly. Transfer documents are limited to 32 MiB. Cloud synchronization and integration with third-party storage providers are not implemented; native file flows determine available destinations. Cross-device portability acceptance remains unfinished. See [known limitations](docs/known-limitations.md) and the [verification contract](docs/testing/library-portability.md).
+The library is stored locally. Exported JSON and Markdown are unencrypted and contain library text; protect them accordingly. Transfer documents are limited to 32 MiB. Cloud synchronization and integration with third-party storage providers are not implemented; native file flows determine available destinations. macOS VoiceOver during transfer, live macOS Markdown folder import on real data, physical iPad, iOS 15 and distribution remain unverified. See [known limitations](docs/known-limitations.md) and the [verification contract](docs/testing/library-portability.md).
 
 ## License
 
