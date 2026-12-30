@@ -6,6 +6,7 @@ import '../models/entry.dart';
 import '../models/entry_input.dart';
 import '../models/entry_update.dart';
 import '../models/library_snapshot.dart';
+import '../models/library_usage.dart';
 import '../models/tag.dart';
 
 /// Library repository interface.
@@ -25,6 +26,25 @@ abstract interface class LibraryRepository {
     required LibrarySnapshot expectedCurrent,
     required LibrarySnapshot replacement,
   });
+
+  /// Replaces the whole library while preserving usage aggregates.
+  ///
+  /// Fails with [LibraryFailure.staleSnapshot] when the current snapshot is
+  /// not [expectedCurrent]. Entry fields from [replacement] are inserted, with
+  /// [sourceKeys] mapping entry identifiers to stable directory source keys.
+  /// Per-entry and aggregate usage values are re-linked by usage key before
+  /// the replacement is returned.
+  Future<LibrarySnapshot> replaceLibraryPreservingUsage({
+    required LibrarySnapshot expectedCurrent,
+    required LibrarySnapshot replacement,
+    Map<String, String> sourceKeys = const {},
+  });
+
+  /// Reads accumulated usage aggregates ordered by usage key.
+  Future<List<LibraryUsageStats>> getUsageStats();
+
+  /// Reads timestamped usage events ordered by insertion sequence.
+  Future<List<LibraryUsageEvent>> getUsageEvents();
 
   /// Adds imported Raycast entries atomically.
   ///
@@ -52,8 +72,14 @@ abstract interface class LibraryRepository {
   /// Deletes library entry.
   Future<void> deleteEntry(String id);
 
-  /// Marks entry copied.
-  Future<void> markCopied(String id);
+  /// Marks entry copied from [surface].
+  ///
+  /// Updates the copy timestamp and count and records a usage event without
+  /// changing the entry update timestamp.
+  Future<void> markCopied(
+    String id, {
+    LibraryCopySurface surface = LibraryCopySurface.unknown,
+  });
 
   /// Sets favorite status.
   Future<void> setFavorite(String id, {required bool isFavorite});

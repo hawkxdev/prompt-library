@@ -8,6 +8,8 @@ import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../models/library_usage.dart';
+
 part 'library_database.g.dart';
 
 /// Entries database table.
@@ -45,6 +47,12 @@ class Entries extends Table {
 
   /// Copied timestamp column.
   DateTimeColumn get lastCopiedAt => dateTime().nullable()();
+
+  /// Successful copy counter column.
+  IntColumn get copyCount => integer().withDefault(const Constant(0))();
+
+  /// Stable directory import source key column.
+  TextColumn get sourceKey => text().nullable()();
 
   /// Primary key constraint.
   @override
@@ -107,8 +115,50 @@ class EntryTags extends Table {
   Set<Column> get primaryKey => {entryId, tagId};
 }
 
+/// Usage aggregate table keyed by stable usage key.
+class UsageStats extends Table {
+  /// Primary usage key column.
+  TextColumn get usageKey => text()();
+
+  /// Accumulated successful copy count column.
+  IntColumn get copyCount => integer()();
+
+  /// Latest successful copy timestamp column.
+  DateTimeColumn get lastCopiedAt => dateTime().nullable()();
+
+  /// Primary key constraint.
+  @override
+  Set<Column> get primaryKey => {usageKey};
+}
+
+/// Timestamped copy event table.
+class UsageEvents extends Table {
+  /// Autoincrementing event identifier column.
+  IntColumn get id => integer().autoIncrement()();
+
+  /// Copy timestamp column.
+  DateTimeColumn get timestamp => dateTime()();
+
+  /// Stable usage key column.
+  TextColumn get usageKey => text()();
+
+  /// Entry identifier at copy time column.
+  TextColumn get entryId => text()();
+
+  /// Entry title at copy time column.
+  TextColumn get title => text()();
+
+  /// Category name at copy time column.
+  TextColumn get categoryName => text().nullable()();
+
+  /// Copy surface wire value column.
+  TextColumn get surface => text()();
+}
+
 /// Drift library database.
-@DriftDatabase(tables: [Entries, Categories, Tags, EntryTags])
+@DriftDatabase(
+  tables: [Entries, Categories, Tags, EntryTags, UsageStats, UsageEvents],
+)
 class LibraryDatabase extends _$LibraryDatabase {
   /// Creates database instance.
   LibraryDatabase() : super(_openConnection());
@@ -118,7 +168,7 @@ class LibraryDatabase extends _$LibraryDatabase {
 
   /// Database schema version.
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   /// Database migration strategy.
   @override
@@ -127,9 +177,64 @@ class LibraryDatabase extends _$LibraryDatabase {
       onCreate: (m) async {
         await m.createAll();
       },
+      onUpgrade: (m, from, to) async {
+        if (from < 2) {
+          await m.addColumn(entries, entries.copyCount);
+          await m.addColumn(entries, entries.sourceKey);
+          await m.createTable(usageStats);
+          await m.createTable(usageEvents);
+          await _backfillUsageStatsFromEntries();
+        }
+      },
       beforeOpen: (details) async {
         await customStatement('PRAGMA foreign_keys = ON;');
       },
+    );
+  }
+
+  /// Backfills usage aggregates for v1 entries with a copy timestamp.
+  Future<void> _backfillUsageStatsFromEntries() async {
+    final categoryNames = <String, String>{
+      for (final category in await select(categories).get())
+        category.id: category.name,
+    };
+    final aggregates = <String, ({int copyCount, DateTime lastCopiedAt})>{};
+    for (final row in await select(entries).get()) {
+      final lastCopiedAt = row.lastCopiedAt?.toUtc();
+      if (lastCopiedAt == null) {
+        continue;
+      }
+      final categoryName = row.categoryId == null
+          ? null
+          : categoryNames[row.categoryId];
+      final usageKey = deriveUsageKey(
+        categoryName: categoryName,
+        title: row.title,
+      );
+      final previous = aggregates[usageKey];
+      final nextCount = (previous?.copyCount ?? 0) + 1;
+      final nextLastCopiedAt =
+          previous == null || lastCopiedAt.isAfter(previous.lastCopiedAt)
+          ? lastCopiedAt
+          : previous.lastCopiedAt;
+      aggregates[usageKey] = (
+        copyCount: nextCount,
+        lastCopiedAt: nextLastCopiedAt,
+      );
+    }
+    for (final MapEntry(key: usageKey, value: aggregate)
+        in aggregates.entries) {
+      await into(usageStats).insert(
+        UsageStatsCompanion.insert(
+          usageKey: usageKey,
+          copyCount: aggregate.copyCount,
+          lastCopiedAt: Value(aggregate.lastCopiedAt),
+        ),
+        mode: InsertMode.insertOrReplace,
+      );
+    }
+    await customStatement(
+      'UPDATE entries SET copy_count = 1 WHERE last_copied_at IS NOT NULL;',
     );
   }
 }

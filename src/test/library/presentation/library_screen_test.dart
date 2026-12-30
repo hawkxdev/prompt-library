@@ -10,6 +10,7 @@ import 'package:prompt_library/src/app/application_surface.dart';
 import 'package:prompt_library/src/app/prompt_library_app.dart';
 import 'package:prompt_library/src/library/models/library_failure.dart';
 import 'package:prompt_library/src/library/models/library_snapshot.dart';
+import 'package:prompt_library/src/library/models/library_usage.dart';
 import 'package:prompt_library/src/library/presentation/library_clipboard.dart';
 import 'package:prompt_library/src/library/presentation/library_controller.dart';
 import 'package:prompt_library/src/library/presentation/library_detail.dart';
@@ -163,6 +164,7 @@ void main() {
 
     expect(clipboard.values, ['  exact\nbody  ']);
     expect(repository.calls, contains('markCopied:one'));
+    expect(repository.copySurfaces, [LibraryCopySurface.desktop]);
     await disposeApp(tester);
   });
 

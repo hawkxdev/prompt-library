@@ -11,6 +11,7 @@ import 'package:prompt_library/src/library/models/entry_input.dart';
 import 'package:prompt_library/src/library/models/entry_update.dart';
 import 'package:prompt_library/src/library/models/library_failure.dart';
 import 'package:prompt_library/src/library/models/library_snapshot.dart';
+import 'package:prompt_library/src/library/models/library_usage.dart';
 import 'package:prompt_library/src/library/models/tag.dart';
 import 'package:prompt_library/src/library/presentation/library_controller.dart';
 import 'package:prompt_library/src/library/presentation/library_clipboard.dart';
@@ -506,6 +507,47 @@ void main() {
       },
     );
 
+    test('admitted cycle passes surface to the repository', () async {
+      repository.emit(LibrarySnapshot(entries: [_entry('entry-1')]));
+      await pumpEventQueue();
+      final cycle = controller.admitCopyCycle(
+        'entry-1',
+        surface: LibraryCopySurface.desktop,
+      )!;
+
+      await cycle.markCopied();
+      cycle.release();
+
+      expect(repository.copySurfaces, [LibraryCopySurface.desktop]);
+    });
+
+    test('selecting an entry does not reorder or record usage', () async {
+      repository.emit(
+        LibrarySnapshot(
+          entries: [
+            _entry('first', title: 'Alpha'),
+            _entry('second', title: 'Beta'),
+          ],
+        ),
+      );
+      await pumpEventQueue();
+      final orderBefore = controller.state.visibleEntries
+          .map((entry) => entry.id)
+          .toList();
+      expect(orderBefore, ['first', 'second']);
+
+      controller.selectEntry('second');
+      await pumpEventQueue();
+
+      expect(controller.state.selectedEntryId, 'second');
+      expect(
+        controller.state.visibleEntries.map((entry) => entry.id).toList(),
+        orderBefore,
+      );
+      expect(repository.copySurfaces, isEmpty);
+      expect(repository.calls, isEmpty);
+    });
+
     test('refuses admission under maintenance and after teardown', () async {
       repository.emit(LibrarySnapshot(entries: [_entry('entry-1')]));
       await pumpEventQueue();
@@ -651,6 +693,9 @@ final class _FakeLibraryRepository implements LibraryRepository {
   /// Recorded repository calls.
   final List<String> calls = [];
 
+  /// Surfaces passed to copy metadata writes.
+  final List<LibraryCopySurface> copySurfaces = [];
+
   /// Emits repository snapshot.
   void emit(LibrarySnapshot snapshot) {
     _snapshots.add(snapshot);
@@ -705,6 +750,26 @@ final class _FakeLibraryRepository implements LibraryRepository {
   }
 
   @override
+  Future<LibrarySnapshot> replaceLibraryPreservingUsage({
+    required LibrarySnapshot expectedCurrent,
+    required LibrarySnapshot replacement,
+    Map<String, String> sourceKeys = const {},
+  }) {
+    return _result(
+      'replaceLibraryPreservingUsage',
+      const LibrarySnapshot.empty(),
+    );
+  }
+
+  @override
+  Future<List<LibraryUsageStats>> getUsageStats() async =>
+      const <LibraryUsageStats>[];
+
+  @override
+  Future<List<LibraryUsageEvent>> getUsageEvents() async =>
+      const <LibraryUsageEvent>[];
+
+  @override
   Future<List<Entry>> addRaycastEntries({
     required LibrarySnapshot expectedCurrent,
     required List<RaycastEntryDraft> drafts,
@@ -724,7 +789,11 @@ final class _FakeLibraryRepository implements LibraryRepository {
   }
 
   @override
-  Future<void> markCopied(String id) {
+  Future<void> markCopied(
+    String id, {
+    LibraryCopySurface surface = LibraryCopySurface.unknown,
+  }) {
+    copySurfaces.add(surface);
     return _result('markCopied:$id', null);
   }
 

@@ -12,6 +12,7 @@ import 'package:prompt_library/src/library/models/entry_input.dart';
 import 'package:prompt_library/src/library/models/entry_update.dart';
 import 'package:prompt_library/src/library/models/library_failure.dart';
 import 'package:prompt_library/src/library/models/library_snapshot.dart';
+import 'package:prompt_library/src/library/models/library_usage.dart';
 import 'package:prompt_library/src/library/models/tag.dart';
 import 'package:prompt_library/src/library/presentation/library_controller.dart';
 import 'package:prompt_library/src/library/presentation/library_document_files.dart';
@@ -26,6 +27,9 @@ final class TestLibraryRepository implements LibraryRepository {
 
   /// Recorded mutation calls.
   final List<String> calls = [];
+
+  /// Surfaces passed to successful copy metadata writes.
+  final List<LibraryCopySurface> copySurfaces = [];
 
   /// Captured update commands by entry identifier.
   final Map<String, EntryUpdate> savedUpdates = {};
@@ -172,6 +176,34 @@ final class TestLibraryRepository implements LibraryRepository {
   }
 
   @override
+  Future<LibrarySnapshot> replaceLibraryPreservingUsage({
+    required LibrarySnapshot expectedCurrent,
+    required LibrarySnapshot replacement,
+    Map<String, String> sourceKeys = const {},
+  }) async {
+    calls.add('replaceLibraryPreservingUsage');
+    await _waitIfNeeded();
+    await _failIfNeeded();
+    if (_snapshot != expectedCurrent) {
+      throw const LibraryFailure.staleSnapshot();
+    }
+    _publish(
+      entries: replacement.entries,
+      categories: replacement.categories,
+      tags: replacement.tags,
+    );
+    return _snapshot;
+  }
+
+  @override
+  Future<List<LibraryUsageStats>> getUsageStats() async =>
+      const <LibraryUsageStats>[];
+
+  @override
+  Future<List<LibraryUsageEvent>> getUsageEvents() async =>
+      const <LibraryUsageEvent>[];
+
+  @override
   Future<List<Entry>> addRaycastEntries({
     required LibrarySnapshot expectedCurrent,
     required List<RaycastEntryDraft> drafts,
@@ -241,8 +273,12 @@ final class TestLibraryRepository implements LibraryRepository {
   }
 
   @override
-  Future<void> markCopied(String id) async {
+  Future<void> markCopied(
+    String id, {
+    LibraryCopySurface surface = LibraryCopySurface.unknown,
+  }) async {
     calls.add('markCopied:$id');
+    copySurfaces.add(surface);
     final gate = nextMarkCopiedGate;
     nextMarkCopiedGate = null;
     await gate?.future;

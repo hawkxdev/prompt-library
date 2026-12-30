@@ -134,18 +134,18 @@ bool _containsAllSorted(List<String> available, List<String> required) {
   return true;
 }
 
-/// Compares decorated entries.
+/// Compares decorated entries by recent copy, favorite, update and identity.
 int _compareDerivedEntries(_DerivedEntry first, _DerivedEntry second) {
-  if (first.entry.isFavorite != second.entry.isFavorite) {
-    return first.entry.isFavorite ? -1 : 1;
-  }
-
   final copiedComparison = _compareNullableDatesDescending(
     first.entry.lastCopiedAt,
     second.entry.lastCopiedAt,
   );
   if (copiedComparison != 0) {
     return copiedComparison;
+  }
+
+  if (first.entry.isFavorite != second.entry.isFavorite) {
+    return first.entry.isFavorite ? -1 : 1;
   }
 
   final updatedComparison = second.entry.updatedAt.compareTo(

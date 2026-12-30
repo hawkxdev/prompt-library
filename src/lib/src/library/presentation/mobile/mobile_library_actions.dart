@@ -6,6 +6,7 @@ import 'dart:ui' show Rect;
 
 import '../../models/entry.dart';
 import '../../models/library_failure.dart';
+import '../../models/library_usage.dart';
 import '../library_clipboard.dart';
 import '../library_controller.dart';
 import '../library_haptics.dart';
@@ -96,6 +97,7 @@ final class MobileLibraryActions {
         entry: entry,
         clipboard: clipboard,
         controller: controller,
+        surface: LibraryCopySurface.mobile,
       );
       if (outcome == LibraryCopyOutcome.notAdmitted) {
         return null;

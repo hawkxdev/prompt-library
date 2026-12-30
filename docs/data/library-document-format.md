@@ -4,6 +4,8 @@ Version 1: `dev.hawkx.promptlibrary.library`. This is a whole-library contract: 
 
 The JSON root requires `format`, `formatVersion`, `exportedAt`, `entries`, `categories` and `tags`. Nullable fields must be present with null when no data exists. Unknown native-format fields are forbidden.
 
+Local usage metadata, including per-entry copy counts, directory source keys, usage aggregates, timestamped usage event rows and the `usage_events.jsonl` file, is not part of this portable document. Portable JSON version 1 keeps its exact fields; restoring a document reproduces every document field verbatim, including `lastCopiedAt`, and leaves the separate local usage tables in place.
+
 An entry contains `id`, `title`, `body`, `keyword`, `categoryId`, `tagIds`, `isFavorite`, `isArchived`, `createdAt`, `updatedAt` and `lastCopiedAt`. A category contains `id`, `name`, `normalizedName`, `sortOrder` and `createdAt`; a tag contains `id`, `name`, `normalizedName` and `createdAt`.
 
 Body and keyword text are preserved exactly. Dates use `YYYY-MM-DDTHH:mm:ssZ`, years 0001–9999, without fractional seconds or normalization of impossible dates. Identifiers are opaque, unique within each entity type and never normalized. References must exist; repeated tagIds are forbidden. normalizedName equals the trimmed, lowercased name and is unique separately within categories and tags. sortOrder is a signed 64-bit integer; negative values and ties are preserved.

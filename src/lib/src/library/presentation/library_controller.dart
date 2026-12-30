@@ -8,6 +8,7 @@ import '../models/entry_input.dart';
 import '../models/entry_update.dart';
 import '../models/library_failure.dart';
 import '../models/library_snapshot.dart';
+import '../models/library_usage.dart';
 import 'derived_visible_entries.dart';
 import 'library_filter.dart';
 import 'library_state.dart';
@@ -155,11 +156,14 @@ final class LibraryController {
     );
   }
 
-  /// Records copied entry.
-  Future<void> markCopied(String id) {
+  /// Records copied entry from [surface].
+  Future<void> markCopied(
+    String id, {
+    LibraryCopySurface surface = LibraryCopySurface.unknown,
+  }) {
     return _runMutation(
       LibraryMutationKey(LibraryMutationKind.markCopied, entityId: id),
-      () => _repository.markCopied(id),
+      () => _repository.markCopied(id, surface: surface),
     );
   }
 
@@ -168,11 +172,14 @@ final class LibraryController {
   /// Returns null when maintenance or teardown refuses the admission. The
   /// admitted cycle owns the only permitted metadata write for its entry
   /// and must be released whatever the cycle outcome is.
-  LibraryCopyCycle? admitCopyCycle(String entryId) {
+  LibraryCopyCycle? admitCopyCycle(
+    String entryId, {
+    LibraryCopySurface surface = LibraryCopySurface.unknown,
+  }) {
     if (_isDisposed || _state.isUnderMaintenance) {
       return null;
     }
-    final cycle = LibraryCopyCycle._(this, entryId);
+    final cycle = LibraryCopyCycle._(this, entryId, surface);
     _admittedCycles.add(cycle);
     return cycle;
   }
@@ -409,10 +416,13 @@ final class LibraryController {
   }
 
   /// Records metadata for an admitted cycle beyond the maintenance check.
-  Future<void> _runAdmittedCopyWrite(String entryId) {
+  Future<void> _runAdmittedCopyWrite(
+    String entryId,
+    LibraryCopySurface surface,
+  ) {
     return _runMutation(
       LibraryMutationKey(LibraryMutationKind.markCopied, entityId: entryId),
-      () => _repository.markCopied(entryId),
+      () => _repository.markCopied(entryId, surface: surface),
       admitted: true,
     );
   }
@@ -442,10 +452,11 @@ final class LibraryController {
 /// and must be released whatever the cycle outcome is; the maintenance
 /// barrier stays open until the ticket is released and its write settles.
 final class LibraryCopyCycle {
-  LibraryCopyCycle._(this._controller, this._entryId);
+  LibraryCopyCycle._(this._controller, this._entryId, this._surface);
 
   final LibraryController _controller;
   final String _entryId;
+  final LibraryCopySurface _surface;
   final Completer<void> _released = Completer<void>();
   Future<void>? _write;
   bool _used = false;
@@ -464,7 +475,7 @@ final class LibraryCopyCycle {
       throw StateError('LibraryCopyCycle already recorded metadata');
     }
     _used = true;
-    final write = _controller._runAdmittedCopyWrite(_entryId);
+    final write = _controller._runAdmittedCopyWrite(_entryId, _surface);
     _write = write;
     return write;
   }

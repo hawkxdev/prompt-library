@@ -22,6 +22,8 @@ Native JSON restores a complete snapshot. It either initializes an empty library
 
 Before applying, the repository compares the complete current snapshot with the expected one inside the same transaction. Any difference, including copy metadata, invalidates review. All four library tables are replaced atomically with IDs, dates, links and flags preserved; a mid-transaction failure rolls back the operation.
 
+Usage aggregates (copy count and last copy timestamp) and timestamped copy events live in separate local tables keyed by stable usage key rather than by entry identifier. JSON restore preserves every document field verbatim and does not delete those tables. The usage-preserving replacement path atomically replaces the library under the same freshness guard, stores per-entry source keys and re-links copy counts and copy timestamps by `path:<sourceKey>` first and then by the normalized entry key.
+
 Raycast import adds explicitly selected rows. It never silently overwrites a conflicting entry. Exact duplicates are skipped with a reason; conflicts require a deliberate add-as-new choice, and unknown fields require consent to import only supported fields. Invalid rows remain visible for review, while invalid document syntax rejects the entire input. Outcome counts account for every source row; warnings are independent of those outcomes. Newly imported entries receive new IDs and import timestamps, no category or tags, false favorite/archive flags and null copy timestamps.
 
 An unchanged keyword remains exact when another entry field is edited. Intentional keyword editing follows the editor's normalization contract. No imported flag or origin-specific update policy is required. Body text and placeholders remain literal.

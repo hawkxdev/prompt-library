@@ -25,8 +25,8 @@ void main() {
       await db.close();
     });
 
-    test('has schemaVersion 1', () {
-      expect(db.schemaVersion, 1);
+    test('has schemaVersion 2', () {
+      expect(db.schemaVersion, 2);
     });
 
     test('enables foreign_keys pragma after open', () async {

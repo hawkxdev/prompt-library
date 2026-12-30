@@ -3,6 +3,7 @@
 ## Product and verification boundaries
 
 - JSON and Markdown exports are unencrypted and contain library text. Protect exported files and keep real libraries out of repository fixtures, reports and screenshots.
+- Usage aggregates and the JSONL copy event log stay in local application storage, are not exported in portable JSON and are best-effort rather than an audit log.
 - Transfer documents are limited to 32 MiB. This limit does not guarantee acceptable memory usage or responsiveness on every device.
 - Native backups replace a library; merging two native backups is not supported. Markdown is a readable export, not a restoration input.
 - Cloud synchronization, encrypted Raycast configuration import and execution of Raycast placeholders are not implemented.

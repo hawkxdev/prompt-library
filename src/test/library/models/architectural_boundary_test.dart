@@ -10,6 +10,7 @@ import 'package:prompt_library/src/library/models/entry.dart';
 import 'package:prompt_library/src/library/models/entry_input.dart';
 import 'package:prompt_library/src/library/models/entry_update.dart';
 import 'package:prompt_library/src/library/models/library_snapshot.dart';
+import 'package:prompt_library/src/library/models/library_usage.dart';
 import 'package:prompt_library/src/library/models/tag.dart';
 import 'package:prompt_library/src/library/presentation/derived_visible_entries.dart';
 import 'package:prompt_library/src/library/presentation/library_controller.dart';
@@ -51,7 +52,24 @@ final class _FakeLibraryRepository implements LibraryRepository {
   Future<void> deleteEntry(String id) => throw UnimplementedError();
 
   @override
-  Future<void> markCopied(String id) => throw UnimplementedError();
+  Future<void> markCopied(
+    String id, {
+    LibraryCopySurface surface = LibraryCopySurface.unknown,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<LibrarySnapshot> replaceLibraryPreservingUsage({
+    required LibrarySnapshot expectedCurrent,
+    required LibrarySnapshot replacement,
+    Map<String, String> sourceKeys = const {},
+  }) => throw UnimplementedError();
+
+  @override
+  Future<List<LibraryUsageStats>> getUsageStats() => throw UnimplementedError();
+
+  @override
+  Future<List<LibraryUsageEvent>> getUsageEvents() =>
+      throw UnimplementedError();
 
   @override
   Future<void> setFavorite(String id, {required bool isFavorite}) =>

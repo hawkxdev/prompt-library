@@ -12,6 +12,7 @@ import 'package:prompt_library/src/app/application_surface.dart';
 import 'package:prompt_library/src/app/prompt_library_app.dart';
 import 'package:prompt_library/src/library/models/library_failure.dart';
 import 'package:prompt_library/src/library/models/library_snapshot.dart';
+import 'package:prompt_library/src/library/models/library_usage.dart';
 import 'package:prompt_library/src/library/presentation/library_clipboard.dart';
 import 'package:prompt_library/src/library/presentation/library_controller.dart';
 import 'package:prompt_library/src/library/presentation/library_failure_message.dart';
@@ -145,6 +146,7 @@ void main() {
       expect(await second, isNull);
       expect(clipboard.writes, ['exact body']);
       expect(markCopiedCalls('one'), 1);
+      expect(repository.copySurfaces, [LibraryCopySurface.mobile]);
       expect(haptics.calls, 1);
       expect(actions.isPending('one'), isFalse);
     });

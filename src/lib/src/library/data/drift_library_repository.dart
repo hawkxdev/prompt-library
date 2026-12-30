@@ -13,10 +13,12 @@ import '../models/entry_input.dart';
 import '../models/entry_update.dart';
 import '../models/library_failure.dart';
 import '../models/library_snapshot.dart';
+import '../models/library_usage.dart';
 import '../models/normalization.dart';
 import '../models/tag.dart';
 import 'library_database.dart' hide Entry, Category, Tag;
 import 'library_repository.dart';
+import 'usage_event_log.dart';
 
 /// Unique identifier generator.
 typedef UuidGenerator = String Function();
@@ -44,14 +46,19 @@ final class DriftLibraryRepository implements LibraryRepository {
   /// Clock timestamp provider.
   final Clock _clock;
 
+  /// Best-effort JSONL usage sink.
+  final UsageEventLog _usageLog;
+
   /// Creates drift repository.
   DriftLibraryRepository(
     LibraryDatabase db, {
     UuidGenerator? uuidGenerator,
     Clock? clock,
+    UsageEventLog? usageLog,
   }) : _db = db,
        _uuidGenerator = uuidGenerator ?? (() => const Uuid().v4()),
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? DateTime.now,
+       _usageLog = usageLog ?? const NoopUsageEventLog();
 
   /// Gets identifier generator.
   UuidGenerator get uuidGenerator => _uuidGenerator;
@@ -436,9 +443,23 @@ final class DriftLibraryRepository implements LibraryRepository {
           });
         }
 
+        final categoryNames = <String, String>{
+          for (final category in replacement.categories)
+            category.id: category.name,
+        };
+        final usageCounts = <String, int>{
+          for (final stat in await _db.select(_db.usageStats).get())
+            stat.usageKey: stat.copyCount,
+        };
         if (replacement.entries.isNotEmpty) {
           await _db.batch((batch) {
             for (final entry in replacement.entries) {
+              final usageKey = deriveUsageKey(
+                categoryName: entry.categoryId == null
+                    ? null
+                    : categoryNames[entry.categoryId],
+                title: entry.title,
+              );
               batch.insert(
                 _db.entries,
                 EntriesCompanion.insert(
@@ -452,6 +473,7 @@ final class DriftLibraryRepository implements LibraryRepository {
                   createdAt: entry.createdAt,
                   updatedAt: entry.updatedAt,
                   lastCopiedAt: Value(entry.lastCopiedAt),
+                  copyCount: Value(usageCounts[usageKey] ?? 0),
                 ),
               );
             }
@@ -723,10 +745,13 @@ final class DriftLibraryRepository implements LibraryRepository {
     );
   }
 
-  /// Marks entry copied.
+  /// Marks entry copied from [surface].
   @override
-  Future<void> markCopied(String id) {
-    return _wrapDb(
+  Future<void> markCopied(
+    String id, {
+    LibraryCopySurface surface = LibraryCopySurface.unknown,
+  }) async {
+    final event = await _wrapDb(
       () => _db.transaction(() async {
         final existing = await (_db.select(
           _db.entries,
@@ -734,12 +759,341 @@ final class DriftLibraryRepository implements LibraryRepository {
         if (existing == null) {
           throw LibraryFailure.entryNotFound(id: id);
         }
-        final now = _clock().toUtc();
-        await (_db.update(_db.entries)..where((t) => t.id.equals(id))).write(
-          EntriesCompanion(lastCopiedAt: Value(now)),
+        final now = truncateUsageTimestamp(_clock().toUtc());
+        final categoryName = existing.categoryId == null
+            ? null
+            : (await (_db.select(_db.categories)
+                        ..where((t) => t.id.equals(existing.categoryId!)))
+                      .getSingleOrNull())
+                  ?.name;
+        final usageKey = deriveUsageKey(
+          sourceKey: existing.sourceKey,
+          categoryName: categoryName,
+          title: existing.title,
         );
+
+        final stats = await (_db.select(
+          _db.usageStats,
+        )..where((t) => t.usageKey.equals(usageKey))).getSingleOrNull();
+        final previousCount = existing.copyCount > (stats?.copyCount ?? 0)
+            ? existing.copyCount
+            : (stats?.copyCount ?? 0);
+        final nextCount = previousCount + 1;
+
+        await (_db.update(_db.entries)..where((t) => t.id.equals(id))).write(
+          EntriesCompanion(
+            lastCopiedAt: Value(now),
+            copyCount: Value(nextCount),
+          ),
+        );
+
+        if (stats == null) {
+          await _db
+              .into(_db.usageStats)
+              .insert(
+                UsageStatsCompanion.insert(
+                  usageKey: usageKey,
+                  copyCount: nextCount,
+                  lastCopiedAt: Value(now),
+                ),
+              );
+        } else {
+          await (_db.update(
+            _db.usageStats,
+          )..where((t) => t.usageKey.equals(usageKey))).write(
+            UsageStatsCompanion(
+              copyCount: Value(nextCount),
+              lastCopiedAt: Value(now),
+            ),
+          );
+        }
+
+        final event = LibraryUsageEvent(
+          timestamp: now,
+          usageKey: usageKey,
+          entryId: existing.id,
+          title: existing.title,
+          categoryName: categoryName,
+          surface: surface,
+        );
+        await _db
+            .into(_db.usageEvents)
+            .insert(
+              UsageEventsCompanion.insert(
+                timestamp: event.timestamp,
+                usageKey: event.usageKey,
+                entryId: event.entryId,
+                title: event.title,
+                categoryName: Value(event.categoryName),
+                surface: event.surface.wireName,
+              ),
+            );
+        return event;
       }),
     );
+    try {
+      await _usageLog.append(event);
+    } on Object {
+      // JSONL log failures never fail a copy.
+    }
+  }
+
+  /// Replaces the whole library while preserving usage aggregates.
+  @override
+  Future<LibrarySnapshot> replaceLibraryPreservingUsage({
+    required LibrarySnapshot expectedCurrent,
+    required LibrarySnapshot replacement,
+    Map<String, String> sourceKeys = const {},
+  }) {
+    return _wrapDb(
+      () => _db.transaction(() async {
+        final current = await _readSnapshot();
+        if (current != expectedCurrent) {
+          throw const LibraryFailure.staleSnapshot();
+        }
+        _validateSnapshotReferences(replacement);
+
+        final statsByKey = <String, _UsageAggregate>{};
+        void mergeAggregate(String key, int copyCount, DateTime? copiedAt) {
+          if (copyCount <= 0 && copiedAt == null) {
+            return;
+          }
+          final utcCopiedAt = copiedAt?.toUtc();
+          final previous = statsByKey[key];
+          if (previous == null) {
+            statsByKey[key] = _UsageAggregate(
+              copyCount: copyCount,
+              lastCopiedAt: utcCopiedAt,
+            );
+            return;
+          }
+          final count = copyCount > previous.copyCount
+              ? copyCount
+              : previous.copyCount;
+          final existingDate = previous.lastCopiedAt;
+          final DateTime? latestDate;
+          if (existingDate == null) {
+            latestDate = utcCopiedAt;
+          } else if (utcCopiedAt == null) {
+            latestDate = existingDate;
+          } else {
+            latestDate = utcCopiedAt.isAfter(existingDate)
+                ? utcCopiedAt
+                : existingDate;
+          }
+          statsByKey[key] = _UsageAggregate(
+            copyCount: count,
+            lastCopiedAt: latestDate,
+          );
+        }
+
+        for (final stat in await _db.select(_db.usageStats).get()) {
+          mergeAggregate(
+            stat.usageKey,
+            stat.copyCount,
+            stat.lastCopiedAt?.toUtc(),
+          );
+        }
+        final currentCategoryNames = <String, String>{
+          for (final category in await _db.select(_db.categories).get())
+            category.id: category.name,
+        };
+        for (final row in await _db.select(_db.entries).get()) {
+          final usageKey = deriveUsageKey(
+            sourceKey: row.sourceKey,
+            categoryName: row.categoryId == null
+                ? null
+                : currentCategoryNames[row.categoryId],
+            title: row.title,
+          );
+          final legacyCount = row.copyCount > 0
+              ? row.copyCount
+              : (row.lastCopiedAt == null ? 0 : 1);
+          mergeAggregate(usageKey, legacyCount, row.lastCopiedAt?.toUtc());
+        }
+
+        await _db.delete(_db.entryTags).go();
+        await _db.delete(_db.entries).go();
+        await _db.delete(_db.categories).go();
+        await _db.delete(_db.tags).go();
+
+        if (replacement.categories.isNotEmpty) {
+          await _db.batch((batch) {
+            for (final category in replacement.categories) {
+              batch.insert(
+                _db.categories,
+                CategoriesCompanion.insert(
+                  id: category.id,
+                  name: category.name,
+                  normalizedName: category.normalizedName,
+                  sortOrder: category.sortOrder,
+                  createdAt: category.createdAt,
+                ),
+              );
+            }
+          });
+        }
+
+        if (replacement.tags.isNotEmpty) {
+          await _db.batch((batch) {
+            for (final tag in replacement.tags) {
+              batch.insert(
+                _db.tags,
+                TagsCompanion.insert(
+                  id: tag.id,
+                  name: tag.name,
+                  normalizedName: tag.normalizedName,
+                  createdAt: tag.createdAt,
+                ),
+              );
+            }
+          });
+        }
+
+        final replacementCategoryNames = <String, String>{
+          for (final category in replacement.categories)
+            category.id: category.name,
+        };
+        final entryRows = <EntriesCompanion>[];
+        for (final entry in replacement.entries) {
+          final sourceKey = sourceKeys[entry.id];
+          final normalizedSourceKey = sourceKey == null || sourceKey.isEmpty
+              ? null
+              : sourceKey;
+          final categoryName = entry.categoryId == null
+              ? null
+              : replacementCategoryNames[entry.categoryId];
+          final fallbackKey = deriveUsageKey(
+            categoryName: categoryName,
+            title: entry.title,
+          );
+          final explicitKey = normalizedSourceKey == null
+              ? null
+              : deriveUsageKey(
+                  sourceKey: normalizedSourceKey,
+                  title: entry.title,
+                );
+          final lookupKey =
+              explicitKey != null && statsByKey.containsKey(explicitKey)
+              ? explicitKey
+              : fallbackKey;
+          final aggregate = statsByKey[lookupKey];
+          final effectiveKey = explicitKey ?? fallbackKey;
+          var copyCount = aggregate?.copyCount ?? 0;
+          DateTime? lastCopiedAt;
+          if (aggregate != null) {
+            lastCopiedAt = aggregate.lastCopiedAt ?? entry.lastCopiedAt;
+            if (effectiveKey != lookupKey) {
+              mergeAggregate(
+                effectiveKey,
+                aggregate.copyCount,
+                aggregate.lastCopiedAt,
+              );
+            }
+          } else {
+            lastCopiedAt = entry.lastCopiedAt;
+          }
+          if (lastCopiedAt != null && aggregate == null) {
+            mergeAggregate(effectiveKey, copyCount, lastCopiedAt);
+          }
+          copyCount = statsByKey[effectiveKey]?.copyCount ?? copyCount;
+          entryRows.add(
+            EntriesCompanion.insert(
+              id: entry.id,
+              title: entry.title,
+              body: entry.body,
+              keyword: Value(entry.keyword),
+              categoryId: Value(entry.categoryId),
+              isFavorite: Value(entry.isFavorite),
+              isArchived: Value(entry.isArchived),
+              createdAt: entry.createdAt,
+              updatedAt: entry.updatedAt,
+              lastCopiedAt: Value(lastCopiedAt),
+              copyCount: Value(copyCount),
+              sourceKey: Value(normalizedSourceKey),
+            ),
+          );
+        }
+        if (entryRows.isNotEmpty) {
+          await _db.batch((batch) {
+            for (final row in entryRows) {
+              batch.insert(_db.entries, row);
+            }
+          });
+        }
+
+        final joinRows = <EntryTagsCompanion>[
+          for (final entry in replacement.entries)
+            for (final tagId in entry.tagIds)
+              EntryTagsCompanion.insert(entryId: entry.id, tagId: tagId),
+        ];
+        if (joinRows.isNotEmpty) {
+          await _db.batch((batch) {
+            for (final row in joinRows) {
+              batch.insert(_db.entryTags, row);
+            }
+          });
+        }
+
+        for (final MapEntry(key: usageKey, value: aggregate)
+            in statsByKey.entries) {
+          await _db
+              .into(_db.usageStats)
+              .insert(
+                UsageStatsCompanion.insert(
+                  usageKey: usageKey,
+                  copyCount: aggregate.copyCount,
+                  lastCopiedAt: Value(aggregate.lastCopiedAt),
+                ),
+                mode: InsertMode.insertOrReplace,
+              );
+        }
+
+        return _readSnapshot();
+      }),
+    );
+  }
+
+  /// Reads accumulated usage aggregates ordered by usage key.
+  @override
+  Future<List<LibraryUsageStats>> getUsageStats() {
+    return _wrapDbRead(() async {
+      final rows = await _db.select(_db.usageStats).get();
+      final stats =
+          rows
+              .map(
+                (row) => LibraryUsageStats(
+                  usageKey: row.usageKey,
+                  copyCount: row.copyCount,
+                  lastCopiedAt: row.lastCopiedAt?.toUtc(),
+                ),
+              )
+              .toList()
+            ..sort((a, b) => a.usageKey.compareTo(b.usageKey));
+      return List.unmodifiable(stats);
+    });
+  }
+
+  /// Reads timestamped usage events ordered by insertion sequence.
+  @override
+  Future<List<LibraryUsageEvent>> getUsageEvents() {
+    return _wrapDbRead(() async {
+      final query = _db.select(_db.usageEvents)
+        ..orderBy([(t) => OrderingTerm.asc(t.id)]);
+      final rows = await query.get();
+      return List.unmodifiable(
+        rows.map(
+          (row) => LibraryUsageEvent(
+            timestamp: row.timestamp.toUtc(),
+            usageKey: row.usageKey,
+            entryId: row.entryId,
+            title: row.title,
+            categoryName: row.categoryName,
+            surface: LibraryCopySurface.fromWireName(row.surface),
+          ),
+        ),
+      );
+    });
   }
 
   /// Sets favorite status.
@@ -1204,4 +1558,12 @@ final class DriftLibraryRepository implements LibraryRepository {
     }
     return true;
   }
+}
+
+/// Mutable usage aggregate used during transactional replacement.
+final class _UsageAggregate {
+  const _UsageAggregate({required this.copyCount, required this.lastCopiedAt});
+
+  final int copyCount;
+  final DateTime? lastCopiedAt;
 }
