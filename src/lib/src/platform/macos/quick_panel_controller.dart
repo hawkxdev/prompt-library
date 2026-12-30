@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../library/models/entry.dart';
+import '../../library/models/library_usage.dart';
 import '../../library/presentation/library_clipboard.dart';
 import '../../library/presentation/library_controller.dart';
 import 'mac_quick_panel_port.dart';
@@ -158,6 +159,7 @@ final class QuickPanelController {
         entry: entry,
         clipboard: _clipboard,
         controller: _library,
+        surface: LibraryCopySurface.quickPanel,
       );
     } catch (_) {
       _clearPendingCopy();

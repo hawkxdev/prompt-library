@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../models/entry.dart';
 import '../models/library_failure.dart';
 import '../models/library_snapshot.dart';
+import '../models/library_usage.dart';
 import 'delete_entry_dialog.dart';
 import 'entry_editor_dialog.dart';
 import 'library_clipboard.dart';
@@ -81,7 +82,8 @@ final class _LibraryScreenState extends State<LibraryScreen> {
     );
     _transferSubscription = widget.transfer.states.listen((state) {
       if (!mounted) return;
-      if (state is LibraryTransferRestoreDone) {
+      if (state is LibraryTransferRestoreDone ||
+          state is LibraryTransferDirectoryDone) {
         widget.controller.resetView();
         setState(() {
           _searchController.clear();
@@ -122,6 +124,7 @@ final class _LibraryScreenState extends State<LibraryScreen> {
       entry: entry,
       clipboard: widget.clipboard,
       controller: widget.controller,
+      surface: LibraryCopySurface.desktop,
     );
     if (outcome == LibraryCopyOutcome.notAdmitted) return;
     if (outcome == LibraryCopyOutcome.clipboardFailure) {

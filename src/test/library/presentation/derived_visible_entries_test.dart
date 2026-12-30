@@ -198,15 +198,52 @@ void main() {
       final visible = deriveVisibleEntries(snapshot, LibraryFilter());
 
       expect(_ids(visible), [
-        'favorite',
         'copied-new',
         'copied-old',
+        'favorite',
         'updated-new',
         'id-a',
         'id-b',
         'title-zulu',
       ]);
     });
+
+    test(
+      'sorts recent copy before favorites and keeps uncopied entries after',
+      () {
+        final snapshot = LibrarySnapshot(
+          entries: [
+            _entry(
+              id: 'favorite-copy-old',
+              isFavorite: true,
+              lastCopiedAt: DateTime.utc(2026, 8, 25, 10),
+            ),
+            _entry(
+              id: 'plain-copy-new',
+              lastCopiedAt: DateTime.utc(2026, 8, 25, 11),
+            ),
+            _entry(
+              id: 'favorite-never-copied',
+              isFavorite: true,
+              updatedAt: DateTime.utc(2026, 8, 26),
+            ),
+            _entry(
+              id: 'plain-never-copied',
+              updatedAt: DateTime.utc(2026, 8, 27),
+            ),
+          ],
+        );
+
+        final visible = deriveVisibleEntries(snapshot, LibraryFilter());
+
+        expect(_ids(visible), [
+          'plain-copy-new',
+          'favorite-copy-old',
+          'favorite-never-copied',
+          'plain-never-copied',
+        ]);
+      },
+    );
 
     test('returns an unmodifiable materialized list', () {
       final visible = deriveVisibleEntries(

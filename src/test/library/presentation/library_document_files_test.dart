@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prompt_library/src/library/presentation/library_document_files.dart';
+import 'package:prompt_library/src/library/transfer/markdown_directory_import.dart';
 
 void main() {
   group('DocumentPickResult outcomes', () {
@@ -33,6 +34,66 @@ void main() {
           'unavailable',
           'failure:readFailed',
         ]);
+      },
+    );
+  });
+
+  group('DirectoryPickResult outcomes', () {
+    test(
+      'every directory outcome carries its payload and stays distinguishable',
+      () {
+        final outcomes = <DirectoryPickResult>[
+          DirectoryPicked(
+            directory: ScannedDirectory(
+              rootName: 'Prompts',
+              markdownFiles: [
+                ScannedDirectoryFile(
+                  relativePath: 'a.md',
+                  bytes: Uint8List.fromList([1]),
+                ),
+              ],
+              ignoredNonMarkdownCount: 2,
+            ),
+          ),
+          const DirectoryPickCancelled(),
+          const DirectoryPickUnavailable(),
+          const DirectoryPickFailure(
+            code: DocumentFileFailureCode.limitExceeded,
+          ),
+        ];
+
+        final labels = outcomes.map((outcome) {
+          return switch (outcome) {
+            DirectoryPicked(:final directory) =>
+              'picked:${directory.rootName}:${directory.markdownFiles.length}',
+            DirectoryPickCancelled() => 'cancelled',
+            DirectoryPickUnavailable() => 'unavailable',
+            DirectoryPickFailure(:final code) => 'failure:${code.name}',
+          };
+        }).toList();
+
+        expect(labels, [
+          'picked:Prompts:1',
+          'cancelled',
+          'unavailable',
+          'failure:limitExceeded',
+        ]);
+        expect(
+          outcomes[0],
+          DirectoryPicked(
+            directory: ScannedDirectory(
+              rootName: 'Prompts',
+              markdownFiles: [
+                ScannedDirectoryFile(
+                  relativePath: 'a.md',
+                  bytes: Uint8List.fromList([1]),
+                ),
+              ],
+              ignoredNonMarkdownCount: 2,
+            ),
+          ),
+        );
+        expect(outcomes[0], isNot(outcomes[1]));
       },
     );
   });

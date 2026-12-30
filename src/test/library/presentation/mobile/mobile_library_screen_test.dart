@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ import 'package:prompt_library/src/app/application_surface.dart';
 import 'package:prompt_library/src/app/prompt_library_app.dart';
 import 'package:prompt_library/src/library/models/library_failure.dart';
 import 'package:prompt_library/src/library/models/library_snapshot.dart';
+import 'package:prompt_library/src/library/models/library_usage.dart';
 import 'package:prompt_library/src/library/presentation/library_clipboard.dart';
 import 'package:prompt_library/src/library/presentation/library_controller.dart';
 import 'package:prompt_library/src/library/presentation/library_failure_message.dart';
@@ -27,6 +29,7 @@ import 'package:prompt_library/src/library/presentation/transfer/library_transfe
 import 'package:prompt_library/src/library/presentation/transfer/library_transfer_screen.dart';
 import 'package:prompt_library/src/library/transfer/library_document.dart';
 import 'package:prompt_library/src/library/transfer/library_json_codec.dart';
+import 'package:prompt_library/src/library/transfer/markdown_directory_import.dart';
 
 import '../../../support/library_test_support.dart';
 
@@ -145,6 +148,7 @@ void main() {
       expect(await second, isNull);
       expect(clipboard.writes, ['exact body']);
       expect(markCopiedCalls('one'), 1);
+      expect(repository.copySurfaces, [LibraryCopySurface.mobile]);
       expect(haptics.calls, 1);
       expect(actions.isPending('one'), isFalse);
     });
@@ -2035,6 +2039,86 @@ void main() {
       'Transfer library',
     );
     handle.dispose();
+    await disposeApp(tester);
+  });
+
+  testWidgets('directory replacement resets mobile view, mode and scroll', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    repository.emit(
+      LibrarySnapshot(
+        entries: [
+          for (var i = 0; i < 100; i++)
+            testEntry('old-$i', title: 'Old ${i.toString().padLeft(3, '0')}'),
+        ],
+      ),
+    );
+    await pumpState(tester);
+    await tester.fling(
+      find.byKey(const Key('mobile-library-list')),
+      const Offset(0, -800),
+      1000,
+    );
+    await pumpState(tester);
+    await openFilters(tester);
+    await tester.tap(find.byKey(const Key('mobile-mode-archived')));
+    await pumpState(tester);
+    await closeFilters(tester);
+    await tester.enterText(
+      find.byKey(const Key('mobile-library-search')),
+      'Old',
+    );
+    await pumpState(tester);
+
+    files.directoryResult = DirectoryPicked(
+      directory: ScannedDirectory(
+        rootName: 'Prompts',
+        markdownFiles: [
+          for (var i = 0; i < 100; i++)
+            ScannedDirectoryFile(
+              relativePath: 'Dir/Restored ${i.toString().padLeft(3, '0')}.md',
+              bytes: Uint8List.fromList(
+                utf8.encode('Restored ${i.toString().padLeft(3, '0')} body'),
+              ),
+            ),
+        ],
+      ),
+    );
+    await tester.runAsync(() => transfer.startDirectoryImport());
+    await tester.runAsync(() => transfer.applyDirectoryImport());
+    await pumpState(tester);
+
+    expect(controller.state.filter, LibraryFilter());
+    expect(controller.state.visibleEntries.first.title, 'Restored 000');
+    expect(
+      controller.state.selectedEntryId,
+      controller.state.visibleEntries.first.id,
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('mobile-library-search')))
+          .controller
+          ?.text,
+      isEmpty,
+      reason: 'the mobile search field is cleared',
+    );
+    expect(find.text('Restored 000'), findsOneWidget);
+    await openFilters(tester);
+    expect(
+      tester
+          .widget<ListTile>(find.byKey(const Key('mobile-mode-all')))
+          .selected,
+      isTrue,
+      reason: 'the mobile mode returns to all',
+    );
+    expect(
+      tester
+          .widget<ListTile>(find.byKey(const Key('mobile-mode-archived')))
+          .selected,
+      isFalse,
+    );
+    await closeFilters(tester);
     await disposeApp(tester);
   });
 

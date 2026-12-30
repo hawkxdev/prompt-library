@@ -23,7 +23,7 @@ void main() {
         final connection = await verifier.startAt(1);
         final db = LibraryDatabase.forTesting(connection);
 
-        await verifier.migrateAndValidate(db, 1);
+        await verifier.migrateAndValidate(db, 2);
         await db.close();
       },
     );

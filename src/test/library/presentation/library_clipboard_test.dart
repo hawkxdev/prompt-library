@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:prompt_library/src/library/models/library_failure.dart';
 import 'package:prompt_library/src/library/models/library_snapshot.dart';
+import 'package:prompt_library/src/library/models/library_usage.dart';
 import 'package:prompt_library/src/library/presentation/library_clipboard.dart';
 import 'package:prompt_library/src/library/presentation/library_controller.dart';
 
@@ -40,10 +41,32 @@ void main() {
     expect(outcome, LibraryCopyOutcome.copied);
     expect(clipboard.writes, ['exact body']);
     expect(repository.calls, ['markCopied:entry-1']);
+    expect(repository.copySurfaces, [LibraryCopySurface.unknown]);
     expect(
       controller.state.snapshot?.entries.single.lastCopiedAt,
       DateTime.utc(2026, 1, 2),
     );
+  });
+
+  test('passes concrete surface through the admitted copy cycle', () async {
+    final surfaces = [
+      LibraryCopySurface.desktop,
+      LibraryCopySurface.quickPanel,
+      LibraryCopySurface.mobile,
+      LibraryCopySurface.unknown,
+    ];
+    for (final surface in surfaces) {
+      final entry = testEntry('entry-${surface.name}');
+      repository.emit(LibrarySnapshot(entries: [entry]));
+      final outcome = await copyLibraryEntry(
+        entry: entry,
+        clipboard: clipboard,
+        controller: controller,
+        surface: surface,
+      );
+      expect(outcome, LibraryCopyOutcome.copied);
+    }
+    expect(repository.copySurfaces, surfaces);
   });
 
   test('reports not admitted and writes nothing under maintenance', () async {

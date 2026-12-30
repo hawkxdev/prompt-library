@@ -160,10 +160,19 @@ class $CategoriesTable extends Categories
 }
 
 class Category extends DataClass implements Insertable<Category> {
+  /// Primary key column.
   final String id;
+
+  /// Category name column.
   final String name;
+
+  /// Normalized name column.
   final String normalizedName;
+
+  /// Sort order column.
   final int sortOrder;
+
+  /// Creation timestamp column.
   final DateTime createdAt;
   const Category({
     required this.id,
@@ -490,6 +499,29 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _copyCountMeta = const VerificationMeta(
+    'copyCount',
+  );
+  @override
+  late final GeneratedColumn<int> copyCount = GeneratedColumn<int>(
+    'copy_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _sourceKeyMeta = const VerificationMeta(
+    'sourceKey',
+  );
+  @override
+  late final GeneratedColumn<String> sourceKey = GeneratedColumn<String>(
+    'source_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -502,6 +534,8 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
     createdAt,
     updatedAt,
     lastCopiedAt,
+    copyCount,
+    sourceKey,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -585,6 +619,18 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
         ),
       );
     }
+    if (data.containsKey('copy_count')) {
+      context.handle(
+        _copyCountMeta,
+        copyCount.isAcceptableOrUnknown(data['copy_count']!, _copyCountMeta),
+      );
+    }
+    if (data.containsKey('source_key')) {
+      context.handle(
+        _sourceKeyMeta,
+        sourceKey.isAcceptableOrUnknown(data['source_key']!, _sourceKeyMeta),
+      );
+    }
     return context;
   }
 
@@ -634,6 +680,14 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}last_copied_at'],
       ),
+      copyCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}copy_count'],
+      )!,
+      sourceKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_key'],
+      ),
     );
   }
 
@@ -644,16 +698,41 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
 }
 
 class Entry extends DataClass implements Insertable<Entry> {
+  /// Primary key column.
   final String id;
+
+  /// Title column.
   final String title;
+
+  /// Body column.
   final String body;
+
+  /// Keyword column.
   final String? keyword;
+
+  /// Category foreign key column.
   final String? categoryId;
+
+  /// Favorite flag column.
   final bool isFavorite;
+
+  /// Archived flag column.
   final bool isArchived;
+
+  /// Creation timestamp column.
   final DateTime createdAt;
+
+  /// Update timestamp column.
   final DateTime updatedAt;
+
+  /// Copied timestamp column.
   final DateTime? lastCopiedAt;
+
+  /// Successful copy counter column.
+  final int copyCount;
+
+  /// Stable directory import source key column.
+  final String? sourceKey;
   const Entry({
     required this.id,
     required this.title,
@@ -665,6 +744,8 @@ class Entry extends DataClass implements Insertable<Entry> {
     required this.createdAt,
     required this.updatedAt,
     this.lastCopiedAt,
+    required this.copyCount,
+    this.sourceKey,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -684,6 +765,10 @@ class Entry extends DataClass implements Insertable<Entry> {
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || lastCopiedAt != null) {
       map['last_copied_at'] = Variable<DateTime>(lastCopiedAt);
+    }
+    map['copy_count'] = Variable<int>(copyCount);
+    if (!nullToAbsent || sourceKey != null) {
+      map['source_key'] = Variable<String>(sourceKey);
     }
     return map;
   }
@@ -706,6 +791,10 @@ class Entry extends DataClass implements Insertable<Entry> {
       lastCopiedAt: lastCopiedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(lastCopiedAt),
+      copyCount: Value(copyCount),
+      sourceKey: sourceKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sourceKey),
     );
   }
 
@@ -725,6 +814,8 @@ class Entry extends DataClass implements Insertable<Entry> {
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       lastCopiedAt: serializer.fromJson<DateTime?>(json['lastCopiedAt']),
+      copyCount: serializer.fromJson<int>(json['copyCount']),
+      sourceKey: serializer.fromJson<String?>(json['sourceKey']),
     );
   }
   @override
@@ -741,6 +832,8 @@ class Entry extends DataClass implements Insertable<Entry> {
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'lastCopiedAt': serializer.toJson<DateTime?>(lastCopiedAt),
+      'copyCount': serializer.toJson<int>(copyCount),
+      'sourceKey': serializer.toJson<String?>(sourceKey),
     };
   }
 
@@ -755,6 +848,8 @@ class Entry extends DataClass implements Insertable<Entry> {
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> lastCopiedAt = const Value.absent(),
+    int? copyCount,
+    Value<String?> sourceKey = const Value.absent(),
   }) => Entry(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -766,6 +861,8 @@ class Entry extends DataClass implements Insertable<Entry> {
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     lastCopiedAt: lastCopiedAt.present ? lastCopiedAt.value : this.lastCopiedAt,
+    copyCount: copyCount ?? this.copyCount,
+    sourceKey: sourceKey.present ? sourceKey.value : this.sourceKey,
   );
   Entry copyWithCompanion(EntriesCompanion data) {
     return Entry(
@@ -787,6 +884,8 @@ class Entry extends DataClass implements Insertable<Entry> {
       lastCopiedAt: data.lastCopiedAt.present
           ? data.lastCopiedAt.value
           : this.lastCopiedAt,
+      copyCount: data.copyCount.present ? data.copyCount.value : this.copyCount,
+      sourceKey: data.sourceKey.present ? data.sourceKey.value : this.sourceKey,
     );
   }
 
@@ -802,7 +901,9 @@ class Entry extends DataClass implements Insertable<Entry> {
           ..write('isArchived: $isArchived, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
-          ..write('lastCopiedAt: $lastCopiedAt')
+          ..write('lastCopiedAt: $lastCopiedAt, ')
+          ..write('copyCount: $copyCount, ')
+          ..write('sourceKey: $sourceKey')
           ..write(')'))
         .toString();
   }
@@ -819,6 +920,8 @@ class Entry extends DataClass implements Insertable<Entry> {
     createdAt,
     updatedAt,
     lastCopiedAt,
+    copyCount,
+    sourceKey,
   );
   @override
   bool operator ==(Object other) =>
@@ -833,7 +936,9 @@ class Entry extends DataClass implements Insertable<Entry> {
           other.isArchived == this.isArchived &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
-          other.lastCopiedAt == this.lastCopiedAt);
+          other.lastCopiedAt == this.lastCopiedAt &&
+          other.copyCount == this.copyCount &&
+          other.sourceKey == this.sourceKey);
 }
 
 class EntriesCompanion extends UpdateCompanion<Entry> {
@@ -847,6 +952,8 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> lastCopiedAt;
+  final Value<int> copyCount;
+  final Value<String?> sourceKey;
   final Value<int> rowid;
   const EntriesCompanion({
     this.id = const Value.absent(),
@@ -859,6 +966,8 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.lastCopiedAt = const Value.absent(),
+    this.copyCount = const Value.absent(),
+    this.sourceKey = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   EntriesCompanion.insert({
@@ -872,6 +981,8 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     required DateTime createdAt,
     required DateTime updatedAt,
     this.lastCopiedAt = const Value.absent(),
+    this.copyCount = const Value.absent(),
+    this.sourceKey = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        title = Value(title),
@@ -889,6 +1000,8 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? lastCopiedAt,
+    Expression<int>? copyCount,
+    Expression<String>? sourceKey,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -902,6 +1015,8 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (lastCopiedAt != null) 'last_copied_at': lastCopiedAt,
+      if (copyCount != null) 'copy_count': copyCount,
+      if (sourceKey != null) 'source_key': sourceKey,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -917,6 +1032,8 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? lastCopiedAt,
+    Value<int>? copyCount,
+    Value<String?>? sourceKey,
     Value<int>? rowid,
   }) {
     return EntriesCompanion(
@@ -930,6 +1047,8 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       lastCopiedAt: lastCopiedAt ?? this.lastCopiedAt,
+      copyCount: copyCount ?? this.copyCount,
+      sourceKey: sourceKey ?? this.sourceKey,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -967,6 +1086,12 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     if (lastCopiedAt.present) {
       map['last_copied_at'] = Variable<DateTime>(lastCopiedAt.value);
     }
+    if (copyCount.present) {
+      map['copy_count'] = Variable<int>(copyCount.value);
+    }
+    if (sourceKey.present) {
+      map['source_key'] = Variable<String>(sourceKey.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -986,6 +1111,8 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('lastCopiedAt: $lastCopiedAt, ')
+          ..write('copyCount: $copyCount, ')
+          ..write('sourceKey: $sourceKey, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1119,9 +1246,16 @@ class $TagsTable extends Tags with TableInfo<$TagsTable, Tag> {
 }
 
 class Tag extends DataClass implements Insertable<Tag> {
+  /// Primary key column.
   final String id;
+
+  /// Tag name column.
   final String name;
+
+  /// Normalized name column.
   final String normalizedName;
+
+  /// Creation timestamp column.
   final DateTime createdAt;
   const Tag({
     required this.id,
@@ -1394,7 +1528,10 @@ class $EntryTagsTable extends EntryTags
 }
 
 class EntryTag extends DataClass implements Insertable<EntryTag> {
+  /// Entry foreign key column.
   final String entryId;
+
+  /// Tag foreign key column.
   final String tagId;
   const EntryTag({required this.entryId, required this.tagId});
   @override
@@ -1521,6 +1658,757 @@ class EntryTagsCompanion extends UpdateCompanion<EntryTag> {
   }
 }
 
+class $UsageStatsTable extends UsageStats
+    with TableInfo<$UsageStatsTable, UsageStat> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $UsageStatsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _usageKeyMeta = const VerificationMeta(
+    'usageKey',
+  );
+  @override
+  late final GeneratedColumn<String> usageKey = GeneratedColumn<String>(
+    'usage_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _copyCountMeta = const VerificationMeta(
+    'copyCount',
+  );
+  @override
+  late final GeneratedColumn<int> copyCount = GeneratedColumn<int>(
+    'copy_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lastCopiedAtMeta = const VerificationMeta(
+    'lastCopiedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastCopiedAt = GeneratedColumn<DateTime>(
+    'last_copied_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [usageKey, copyCount, lastCopiedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'usage_stats';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<UsageStat> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('usage_key')) {
+      context.handle(
+        _usageKeyMeta,
+        usageKey.isAcceptableOrUnknown(data['usage_key']!, _usageKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_usageKeyMeta);
+    }
+    if (data.containsKey('copy_count')) {
+      context.handle(
+        _copyCountMeta,
+        copyCount.isAcceptableOrUnknown(data['copy_count']!, _copyCountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_copyCountMeta);
+    }
+    if (data.containsKey('last_copied_at')) {
+      context.handle(
+        _lastCopiedAtMeta,
+        lastCopiedAt.isAcceptableOrUnknown(
+          data['last_copied_at']!,
+          _lastCopiedAtMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {usageKey};
+  @override
+  UsageStat map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return UsageStat(
+      usageKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}usage_key'],
+      )!,
+      copyCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}copy_count'],
+      )!,
+      lastCopiedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_copied_at'],
+      ),
+    );
+  }
+
+  @override
+  $UsageStatsTable createAlias(String alias) {
+    return $UsageStatsTable(attachedDatabase, alias);
+  }
+}
+
+class UsageStat extends DataClass implements Insertable<UsageStat> {
+  /// Primary usage key column.
+  final String usageKey;
+
+  /// Accumulated successful copy count column.
+  final int copyCount;
+
+  /// Latest successful copy timestamp column.
+  final DateTime? lastCopiedAt;
+  const UsageStat({
+    required this.usageKey,
+    required this.copyCount,
+    this.lastCopiedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['usage_key'] = Variable<String>(usageKey);
+    map['copy_count'] = Variable<int>(copyCount);
+    if (!nullToAbsent || lastCopiedAt != null) {
+      map['last_copied_at'] = Variable<DateTime>(lastCopiedAt);
+    }
+    return map;
+  }
+
+  UsageStatsCompanion toCompanion(bool nullToAbsent) {
+    return UsageStatsCompanion(
+      usageKey: Value(usageKey),
+      copyCount: Value(copyCount),
+      lastCopiedAt: lastCopiedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastCopiedAt),
+    );
+  }
+
+  factory UsageStat.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return UsageStat(
+      usageKey: serializer.fromJson<String>(json['usageKey']),
+      copyCount: serializer.fromJson<int>(json['copyCount']),
+      lastCopiedAt: serializer.fromJson<DateTime?>(json['lastCopiedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'usageKey': serializer.toJson<String>(usageKey),
+      'copyCount': serializer.toJson<int>(copyCount),
+      'lastCopiedAt': serializer.toJson<DateTime?>(lastCopiedAt),
+    };
+  }
+
+  UsageStat copyWith({
+    String? usageKey,
+    int? copyCount,
+    Value<DateTime?> lastCopiedAt = const Value.absent(),
+  }) => UsageStat(
+    usageKey: usageKey ?? this.usageKey,
+    copyCount: copyCount ?? this.copyCount,
+    lastCopiedAt: lastCopiedAt.present ? lastCopiedAt.value : this.lastCopiedAt,
+  );
+  UsageStat copyWithCompanion(UsageStatsCompanion data) {
+    return UsageStat(
+      usageKey: data.usageKey.present ? data.usageKey.value : this.usageKey,
+      copyCount: data.copyCount.present ? data.copyCount.value : this.copyCount,
+      lastCopiedAt: data.lastCopiedAt.present
+          ? data.lastCopiedAt.value
+          : this.lastCopiedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UsageStat(')
+          ..write('usageKey: $usageKey, ')
+          ..write('copyCount: $copyCount, ')
+          ..write('lastCopiedAt: $lastCopiedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(usageKey, copyCount, lastCopiedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is UsageStat &&
+          other.usageKey == this.usageKey &&
+          other.copyCount == this.copyCount &&
+          other.lastCopiedAt == this.lastCopiedAt);
+}
+
+class UsageStatsCompanion extends UpdateCompanion<UsageStat> {
+  final Value<String> usageKey;
+  final Value<int> copyCount;
+  final Value<DateTime?> lastCopiedAt;
+  final Value<int> rowid;
+  const UsageStatsCompanion({
+    this.usageKey = const Value.absent(),
+    this.copyCount = const Value.absent(),
+    this.lastCopiedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  UsageStatsCompanion.insert({
+    required String usageKey,
+    required int copyCount,
+    this.lastCopiedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : usageKey = Value(usageKey),
+       copyCount = Value(copyCount);
+  static Insertable<UsageStat> custom({
+    Expression<String>? usageKey,
+    Expression<int>? copyCount,
+    Expression<DateTime>? lastCopiedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (usageKey != null) 'usage_key': usageKey,
+      if (copyCount != null) 'copy_count': copyCount,
+      if (lastCopiedAt != null) 'last_copied_at': lastCopiedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  UsageStatsCompanion copyWith({
+    Value<String>? usageKey,
+    Value<int>? copyCount,
+    Value<DateTime?>? lastCopiedAt,
+    Value<int>? rowid,
+  }) {
+    return UsageStatsCompanion(
+      usageKey: usageKey ?? this.usageKey,
+      copyCount: copyCount ?? this.copyCount,
+      lastCopiedAt: lastCopiedAt ?? this.lastCopiedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (usageKey.present) {
+      map['usage_key'] = Variable<String>(usageKey.value);
+    }
+    if (copyCount.present) {
+      map['copy_count'] = Variable<int>(copyCount.value);
+    }
+    if (lastCopiedAt.present) {
+      map['last_copied_at'] = Variable<DateTime>(lastCopiedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UsageStatsCompanion(')
+          ..write('usageKey: $usageKey, ')
+          ..write('copyCount: $copyCount, ')
+          ..write('lastCopiedAt: $lastCopiedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $UsageEventsTable extends UsageEvents
+    with TableInfo<$UsageEventsTable, UsageEvent> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $UsageEventsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _timestampMeta = const VerificationMeta(
+    'timestamp',
+  );
+  @override
+  late final GeneratedColumn<DateTime> timestamp = GeneratedColumn<DateTime>(
+    'timestamp',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _usageKeyMeta = const VerificationMeta(
+    'usageKey',
+  );
+  @override
+  late final GeneratedColumn<String> usageKey = GeneratedColumn<String>(
+    'usage_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entryIdMeta = const VerificationMeta(
+    'entryId',
+  );
+  @override
+  late final GeneratedColumn<String> entryId = GeneratedColumn<String>(
+    'entry_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryNameMeta = const VerificationMeta(
+    'categoryName',
+  );
+  @override
+  late final GeneratedColumn<String> categoryName = GeneratedColumn<String>(
+    'category_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _surfaceMeta = const VerificationMeta(
+    'surface',
+  );
+  @override
+  late final GeneratedColumn<String> surface = GeneratedColumn<String>(
+    'surface',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    timestamp,
+    usageKey,
+    entryId,
+    title,
+    categoryName,
+    surface,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'usage_events';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<UsageEvent> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('timestamp')) {
+      context.handle(
+        _timestampMeta,
+        timestamp.isAcceptableOrUnknown(data['timestamp']!, _timestampMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_timestampMeta);
+    }
+    if (data.containsKey('usage_key')) {
+      context.handle(
+        _usageKeyMeta,
+        usageKey.isAcceptableOrUnknown(data['usage_key']!, _usageKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_usageKeyMeta);
+    }
+    if (data.containsKey('entry_id')) {
+      context.handle(
+        _entryIdMeta,
+        entryId.isAcceptableOrUnknown(data['entry_id']!, _entryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entryIdMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('category_name')) {
+      context.handle(
+        _categoryNameMeta,
+        categoryName.isAcceptableOrUnknown(
+          data['category_name']!,
+          _categoryNameMeta,
+        ),
+      );
+    }
+    if (data.containsKey('surface')) {
+      context.handle(
+        _surfaceMeta,
+        surface.isAcceptableOrUnknown(data['surface']!, _surfaceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_surfaceMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  UsageEvent map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return UsageEvent(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      timestamp: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}timestamp'],
+      )!,
+      usageKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}usage_key'],
+      )!,
+      entryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entry_id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      categoryName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_name'],
+      ),
+      surface: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}surface'],
+      )!,
+    );
+  }
+
+  @override
+  $UsageEventsTable createAlias(String alias) {
+    return $UsageEventsTable(attachedDatabase, alias);
+  }
+}
+
+class UsageEvent extends DataClass implements Insertable<UsageEvent> {
+  /// Autoincrementing event identifier column.
+  final int id;
+
+  /// Copy timestamp column.
+  final DateTime timestamp;
+
+  /// Stable usage key column.
+  final String usageKey;
+
+  /// Entry identifier at copy time column.
+  final String entryId;
+
+  /// Entry title at copy time column.
+  final String title;
+
+  /// Category name at copy time column.
+  final String? categoryName;
+
+  /// Copy surface wire value column.
+  final String surface;
+  const UsageEvent({
+    required this.id,
+    required this.timestamp,
+    required this.usageKey,
+    required this.entryId,
+    required this.title,
+    this.categoryName,
+    required this.surface,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['timestamp'] = Variable<DateTime>(timestamp);
+    map['usage_key'] = Variable<String>(usageKey);
+    map['entry_id'] = Variable<String>(entryId);
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || categoryName != null) {
+      map['category_name'] = Variable<String>(categoryName);
+    }
+    map['surface'] = Variable<String>(surface);
+    return map;
+  }
+
+  UsageEventsCompanion toCompanion(bool nullToAbsent) {
+    return UsageEventsCompanion(
+      id: Value(id),
+      timestamp: Value(timestamp),
+      usageKey: Value(usageKey),
+      entryId: Value(entryId),
+      title: Value(title),
+      categoryName: categoryName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryName),
+      surface: Value(surface),
+    );
+  }
+
+  factory UsageEvent.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return UsageEvent(
+      id: serializer.fromJson<int>(json['id']),
+      timestamp: serializer.fromJson<DateTime>(json['timestamp']),
+      usageKey: serializer.fromJson<String>(json['usageKey']),
+      entryId: serializer.fromJson<String>(json['entryId']),
+      title: serializer.fromJson<String>(json['title']),
+      categoryName: serializer.fromJson<String?>(json['categoryName']),
+      surface: serializer.fromJson<String>(json['surface']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'timestamp': serializer.toJson<DateTime>(timestamp),
+      'usageKey': serializer.toJson<String>(usageKey),
+      'entryId': serializer.toJson<String>(entryId),
+      'title': serializer.toJson<String>(title),
+      'categoryName': serializer.toJson<String?>(categoryName),
+      'surface': serializer.toJson<String>(surface),
+    };
+  }
+
+  UsageEvent copyWith({
+    int? id,
+    DateTime? timestamp,
+    String? usageKey,
+    String? entryId,
+    String? title,
+    Value<String?> categoryName = const Value.absent(),
+    String? surface,
+  }) => UsageEvent(
+    id: id ?? this.id,
+    timestamp: timestamp ?? this.timestamp,
+    usageKey: usageKey ?? this.usageKey,
+    entryId: entryId ?? this.entryId,
+    title: title ?? this.title,
+    categoryName: categoryName.present ? categoryName.value : this.categoryName,
+    surface: surface ?? this.surface,
+  );
+  UsageEvent copyWithCompanion(UsageEventsCompanion data) {
+    return UsageEvent(
+      id: data.id.present ? data.id.value : this.id,
+      timestamp: data.timestamp.present ? data.timestamp.value : this.timestamp,
+      usageKey: data.usageKey.present ? data.usageKey.value : this.usageKey,
+      entryId: data.entryId.present ? data.entryId.value : this.entryId,
+      title: data.title.present ? data.title.value : this.title,
+      categoryName: data.categoryName.present
+          ? data.categoryName.value
+          : this.categoryName,
+      surface: data.surface.present ? data.surface.value : this.surface,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UsageEvent(')
+          ..write('id: $id, ')
+          ..write('timestamp: $timestamp, ')
+          ..write('usageKey: $usageKey, ')
+          ..write('entryId: $entryId, ')
+          ..write('title: $title, ')
+          ..write('categoryName: $categoryName, ')
+          ..write('surface: $surface')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    timestamp,
+    usageKey,
+    entryId,
+    title,
+    categoryName,
+    surface,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is UsageEvent &&
+          other.id == this.id &&
+          other.timestamp == this.timestamp &&
+          other.usageKey == this.usageKey &&
+          other.entryId == this.entryId &&
+          other.title == this.title &&
+          other.categoryName == this.categoryName &&
+          other.surface == this.surface);
+}
+
+class UsageEventsCompanion extends UpdateCompanion<UsageEvent> {
+  final Value<int> id;
+  final Value<DateTime> timestamp;
+  final Value<String> usageKey;
+  final Value<String> entryId;
+  final Value<String> title;
+  final Value<String?> categoryName;
+  final Value<String> surface;
+  const UsageEventsCompanion({
+    this.id = const Value.absent(),
+    this.timestamp = const Value.absent(),
+    this.usageKey = const Value.absent(),
+    this.entryId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.categoryName = const Value.absent(),
+    this.surface = const Value.absent(),
+  });
+  UsageEventsCompanion.insert({
+    this.id = const Value.absent(),
+    required DateTime timestamp,
+    required String usageKey,
+    required String entryId,
+    required String title,
+    this.categoryName = const Value.absent(),
+    required String surface,
+  }) : timestamp = Value(timestamp),
+       usageKey = Value(usageKey),
+       entryId = Value(entryId),
+       title = Value(title),
+       surface = Value(surface);
+  static Insertable<UsageEvent> custom({
+    Expression<int>? id,
+    Expression<DateTime>? timestamp,
+    Expression<String>? usageKey,
+    Expression<String>? entryId,
+    Expression<String>? title,
+    Expression<String>? categoryName,
+    Expression<String>? surface,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (timestamp != null) 'timestamp': timestamp,
+      if (usageKey != null) 'usage_key': usageKey,
+      if (entryId != null) 'entry_id': entryId,
+      if (title != null) 'title': title,
+      if (categoryName != null) 'category_name': categoryName,
+      if (surface != null) 'surface': surface,
+    });
+  }
+
+  UsageEventsCompanion copyWith({
+    Value<int>? id,
+    Value<DateTime>? timestamp,
+    Value<String>? usageKey,
+    Value<String>? entryId,
+    Value<String>? title,
+    Value<String?>? categoryName,
+    Value<String>? surface,
+  }) {
+    return UsageEventsCompanion(
+      id: id ?? this.id,
+      timestamp: timestamp ?? this.timestamp,
+      usageKey: usageKey ?? this.usageKey,
+      entryId: entryId ?? this.entryId,
+      title: title ?? this.title,
+      categoryName: categoryName ?? this.categoryName,
+      surface: surface ?? this.surface,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (timestamp.present) {
+      map['timestamp'] = Variable<DateTime>(timestamp.value);
+    }
+    if (usageKey.present) {
+      map['usage_key'] = Variable<String>(usageKey.value);
+    }
+    if (entryId.present) {
+      map['entry_id'] = Variable<String>(entryId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (categoryName.present) {
+      map['category_name'] = Variable<String>(categoryName.value);
+    }
+    if (surface.present) {
+      map['surface'] = Variable<String>(surface.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UsageEventsCompanion(')
+          ..write('id: $id, ')
+          ..write('timestamp: $timestamp, ')
+          ..write('usageKey: $usageKey, ')
+          ..write('entryId: $entryId, ')
+          ..write('title: $title, ')
+          ..write('categoryName: $categoryName, ')
+          ..write('surface: $surface')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$LibraryDatabase extends GeneratedDatabase {
   _$LibraryDatabase(QueryExecutor e) : super(e);
   $LibraryDatabaseManager get managers => $LibraryDatabaseManager(this);
@@ -1528,6 +2416,8 @@ abstract class _$LibraryDatabase extends GeneratedDatabase {
   late final $EntriesTable entries = $EntriesTable(this);
   late final $TagsTable tags = $TagsTable(this);
   late final $EntryTagsTable entryTags = $EntryTagsTable(this);
+  late final $UsageStatsTable usageStats = $UsageStatsTable(this);
+  late final $UsageEventsTable usageEvents = $UsageEventsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1537,6 +2427,8 @@ abstract class _$LibraryDatabase extends GeneratedDatabase {
     entries,
     tags,
     entryTags,
+    usageStats,
+    usageEvents,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -1877,6 +2769,8 @@ typedef $$EntriesTableCreateCompanionBuilder = EntriesCompanion Function({
   required DateTime createdAt,
   required DateTime updatedAt,
   Value<DateTime?> lastCopiedAt,
+  Value<int> copyCount,
+  Value<String?> sourceKey,
   Value<int> rowid,
 });
 typedef $$EntriesTableUpdateCompanionBuilder = EntriesCompanion Function({
@@ -1890,6 +2784,8 @@ typedef $$EntriesTableUpdateCompanionBuilder = EntriesCompanion Function({
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
   Value<DateTime?> lastCopiedAt,
+  Value<int> copyCount,
+  Value<String?> sourceKey,
   Value<int> rowid,
 });
 
@@ -1984,6 +2880,16 @@ class $$EntriesTableFilterComposer
 
   ColumnFilters<DateTime> get lastCopiedAt => $composableBuilder(
     column: $table.lastCopiedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get copyCount => $composableBuilder(
+    column: $table.copyCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceKey => $composableBuilder(
+    column: $table.sourceKey,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2090,6 +2996,16 @@ class $$EntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get copyCount => $composableBuilder(
+    column: $table.copyCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceKey => $composableBuilder(
+    column: $table.sourceKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$CategoriesTableOrderingComposer get categoryId {
     final $$CategoriesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -2155,6 +3071,12 @@ class $$EntriesTableAnnotationComposer
     column: $table.lastCopiedAt,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get copyCount =>
+      $composableBuilder(column: $table.copyCount, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceKey =>
+      $composableBuilder(column: $table.sourceKey, builder: (column) => column);
 
   $$CategoriesTableAnnotationComposer get categoryId {
     final $$CategoriesTableAnnotationComposer composer = $composerBuilder(
@@ -2243,6 +3165,8 @@ class $$EntriesTableTableManager
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> lastCopiedAt = const Value.absent(),
+                Value<int> copyCount = const Value.absent(),
+                Value<String?> sourceKey = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => EntriesCompanion(
                 id: id,
@@ -2255,6 +3179,8 @@ class $$EntriesTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 lastCopiedAt: lastCopiedAt,
+                copyCount: copyCount,
+                sourceKey: sourceKey,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -2269,6 +3195,8 @@ class $$EntriesTableTableManager
                 required DateTime createdAt,
                 required DateTime updatedAt,
                 Value<DateTime?> lastCopiedAt = const Value.absent(),
+                Value<int> copyCount = const Value.absent(),
+                Value<String?> sourceKey = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => EntriesCompanion.insert(
                 id: id,
@@ -2281,6 +3209,8 @@ class $$EntriesTableTableManager
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 lastCopiedAt: lastCopiedAt,
+                copyCount: copyCount,
+                sourceKey: sourceKey,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -2973,6 +3903,402 @@ typedef $$EntryTagsTableProcessedTableManager =
       EntryTag,
       PrefetchHooks Function({bool entryId, bool tagId})
     >;
+typedef $$UsageStatsTableCreateCompanionBuilder = UsageStatsCompanion Function({
+  required String usageKey,
+  required int copyCount,
+  Value<DateTime?> lastCopiedAt,
+  Value<int> rowid,
+});
+typedef $$UsageStatsTableUpdateCompanionBuilder = UsageStatsCompanion Function({
+  Value<String> usageKey,
+  Value<int> copyCount,
+  Value<DateTime?> lastCopiedAt,
+  Value<int> rowid,
+});
+
+class $$UsageStatsTableFilterComposer
+    extends Composer<_$LibraryDatabase, $UsageStatsTable> {
+  $$UsageStatsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get usageKey => $composableBuilder(
+    column: $table.usageKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get copyCount => $composableBuilder(
+    column: $table.copyCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastCopiedAt => $composableBuilder(
+    column: $table.lastCopiedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$UsageStatsTableOrderingComposer
+    extends Composer<_$LibraryDatabase, $UsageStatsTable> {
+  $$UsageStatsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get usageKey => $composableBuilder(
+    column: $table.usageKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get copyCount => $composableBuilder(
+    column: $table.copyCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastCopiedAt => $composableBuilder(
+    column: $table.lastCopiedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$UsageStatsTableAnnotationComposer
+    extends Composer<_$LibraryDatabase, $UsageStatsTable> {
+  $$UsageStatsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get usageKey =>
+      $composableBuilder(column: $table.usageKey, builder: (column) => column);
+
+  GeneratedColumn<int> get copyCount =>
+      $composableBuilder(column: $table.copyCount, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get lastCopiedAt => $composableBuilder(
+    column: $table.lastCopiedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$UsageStatsTableTableManager
+    extends
+        RootTableManager<
+          _$LibraryDatabase,
+          $UsageStatsTable,
+          UsageStat,
+          $$UsageStatsTableFilterComposer,
+          $$UsageStatsTableOrderingComposer,
+          $$UsageStatsTableAnnotationComposer,
+          $$UsageStatsTableCreateCompanionBuilder,
+          $$UsageStatsTableUpdateCompanionBuilder,
+          (
+            UsageStat,
+            BaseReferences<_$LibraryDatabase, $UsageStatsTable, UsageStat>,
+          ),
+          UsageStat,
+          PrefetchHooks Function()
+        > {
+  $$UsageStatsTableTableManager(_$LibraryDatabase db, $UsageStatsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$UsageStatsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$UsageStatsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$UsageStatsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> usageKey = const Value.absent(),
+                Value<int> copyCount = const Value.absent(),
+                Value<DateTime?> lastCopiedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => UsageStatsCompanion(
+                usageKey: usageKey,
+                copyCount: copyCount,
+                lastCopiedAt: lastCopiedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String usageKey,
+                required int copyCount,
+                Value<DateTime?> lastCopiedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => UsageStatsCompanion.insert(
+                usageKey: usageKey,
+                copyCount: copyCount,
+                lastCopiedAt: lastCopiedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$UsageStatsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LibraryDatabase,
+      $UsageStatsTable,
+      UsageStat,
+      $$UsageStatsTableFilterComposer,
+      $$UsageStatsTableOrderingComposer,
+      $$UsageStatsTableAnnotationComposer,
+      $$UsageStatsTableCreateCompanionBuilder,
+      $$UsageStatsTableUpdateCompanionBuilder,
+      (
+        UsageStat,
+        BaseReferences<_$LibraryDatabase, $UsageStatsTable, UsageStat>,
+      ),
+      UsageStat,
+      PrefetchHooks Function()
+    >;
+typedef $$UsageEventsTableCreateCompanionBuilder =
+    UsageEventsCompanion Function({
+      Value<int> id,
+      required DateTime timestamp,
+      required String usageKey,
+      required String entryId,
+      required String title,
+      Value<String?> categoryName,
+      required String surface,
+    });
+typedef $$UsageEventsTableUpdateCompanionBuilder =
+    UsageEventsCompanion Function({
+      Value<int> id,
+      Value<DateTime> timestamp,
+      Value<String> usageKey,
+      Value<String> entryId,
+      Value<String> title,
+      Value<String?> categoryName,
+      Value<String> surface,
+    });
+
+class $$UsageEventsTableFilterComposer
+    extends Composer<_$LibraryDatabase, $UsageEventsTable> {
+  $$UsageEventsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get timestamp => $composableBuilder(
+    column: $table.timestamp,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get usageKey => $composableBuilder(
+    column: $table.usageKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entryId => $composableBuilder(
+    column: $table.entryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get categoryName => $composableBuilder(
+    column: $table.categoryName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get surface => $composableBuilder(
+    column: $table.surface,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$UsageEventsTableOrderingComposer
+    extends Composer<_$LibraryDatabase, $UsageEventsTable> {
+  $$UsageEventsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get timestamp => $composableBuilder(
+    column: $table.timestamp,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get usageKey => $composableBuilder(
+    column: $table.usageKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entryId => $composableBuilder(
+    column: $table.entryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get categoryName => $composableBuilder(
+    column: $table.categoryName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get surface => $composableBuilder(
+    column: $table.surface,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$UsageEventsTableAnnotationComposer
+    extends Composer<_$LibraryDatabase, $UsageEventsTable> {
+  $$UsageEventsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get timestamp =>
+      $composableBuilder(column: $table.timestamp, builder: (column) => column);
+
+  GeneratedColumn<String> get usageKey =>
+      $composableBuilder(column: $table.usageKey, builder: (column) => column);
+
+  GeneratedColumn<String> get entryId =>
+      $composableBuilder(column: $table.entryId, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get categoryName => $composableBuilder(
+    column: $table.categoryName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get surface =>
+      $composableBuilder(column: $table.surface, builder: (column) => column);
+}
+
+class $$UsageEventsTableTableManager
+    extends
+        RootTableManager<
+          _$LibraryDatabase,
+          $UsageEventsTable,
+          UsageEvent,
+          $$UsageEventsTableFilterComposer,
+          $$UsageEventsTableOrderingComposer,
+          $$UsageEventsTableAnnotationComposer,
+          $$UsageEventsTableCreateCompanionBuilder,
+          $$UsageEventsTableUpdateCompanionBuilder,
+          (
+            UsageEvent,
+            BaseReferences<_$LibraryDatabase, $UsageEventsTable, UsageEvent>,
+          ),
+          UsageEvent,
+          PrefetchHooks Function()
+        > {
+  $$UsageEventsTableTableManager(_$LibraryDatabase db, $UsageEventsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$UsageEventsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$UsageEventsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$UsageEventsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<DateTime> timestamp = const Value.absent(),
+                Value<String> usageKey = const Value.absent(),
+                Value<String> entryId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String?> categoryName = const Value.absent(),
+                Value<String> surface = const Value.absent(),
+              }) => UsageEventsCompanion(
+                id: id,
+                timestamp: timestamp,
+                usageKey: usageKey,
+                entryId: entryId,
+                title: title,
+                categoryName: categoryName,
+                surface: surface,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required DateTime timestamp,
+                required String usageKey,
+                required String entryId,
+                required String title,
+                Value<String?> categoryName = const Value.absent(),
+                required String surface,
+              }) => UsageEventsCompanion.insert(
+                id: id,
+                timestamp: timestamp,
+                usageKey: usageKey,
+                entryId: entryId,
+                title: title,
+                categoryName: categoryName,
+                surface: surface,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$UsageEventsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LibraryDatabase,
+      $UsageEventsTable,
+      UsageEvent,
+      $$UsageEventsTableFilterComposer,
+      $$UsageEventsTableOrderingComposer,
+      $$UsageEventsTableAnnotationComposer,
+      $$UsageEventsTableCreateCompanionBuilder,
+      $$UsageEventsTableUpdateCompanionBuilder,
+      (
+        UsageEvent,
+        BaseReferences<_$LibraryDatabase, $UsageEventsTable, UsageEvent>,
+      ),
+      UsageEvent,
+      PrefetchHooks Function()
+    >;
 
 class $LibraryDatabaseManager {
   final _$LibraryDatabase _db;
@@ -2984,4 +4310,8 @@ class $LibraryDatabaseManager {
   $$TagsTableTableManager get tags => $$TagsTableTableManager(_db, _db.tags);
   $$EntryTagsTableTableManager get entryTags =>
       $$EntryTagsTableTableManager(_db, _db.entryTags);
+  $$UsageStatsTableTableManager get usageStats =>
+      $$UsageStatsTableTableManager(_db, _db.usageStats);
+  $$UsageEventsTableTableManager get usageEvents =>
+      $$UsageEventsTableTableManager(_db, _db.usageEvents);
 }

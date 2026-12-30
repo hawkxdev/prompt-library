@@ -4,6 +4,7 @@ library;
 import '../../models/library_failure.dart';
 import '../../transfer/library_document.dart';
 import '../../transfer/library_transfer_plan.dart';
+import '../../transfer/markdown_directory_import.dart';
 import '../library_document_files.dart';
 
 /// Phases of the managed transfer operation.
@@ -116,6 +117,126 @@ final class LibraryTransferRaycastReview extends LibraryTransferState {
 
   @override
   String toString() => 'LibraryTransferRaycastReview(plan: $plan)';
+}
+
+/// Full directory replacement preview.
+final class LibraryTransferDirectoryReview extends LibraryTransferState {
+  /// Creates directory review state.
+  const LibraryTransferDirectoryReview({required this.plan});
+
+  /// Pure preview plan for the scanned Markdown directory.
+  final DirectoryImportPlan plan;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LibraryTransferDirectoryReview && other.plan == plan);
+
+  @override
+  int get hashCode => Object.hash(runtimeType, plan);
+
+  @override
+  String toString() =>
+      'LibraryTransferDirectoryReview(folder: ${plan.folderName})';
+}
+
+/// No valid Markdown prompts were found; replacement is refused.
+final class LibraryTransferDirectoryRefused extends LibraryTransferState {
+  /// Creates directory refusal state.
+  const LibraryTransferDirectoryRefused({
+    required this.folderName,
+    required this.skippedCount,
+    required this.ignoredNonMarkdownCount,
+  });
+
+  /// Selected folder name.
+  final String folderName;
+
+  /// Number of skipped invalid Markdown files.
+  final int skippedCount;
+
+  /// Number of ignored non-Markdown files.
+  final int ignoredNonMarkdownCount;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LibraryTransferDirectoryRefused &&
+          other.folderName == folderName &&
+          other.skippedCount == skippedCount &&
+          other.ignoredNonMarkdownCount == ignoredNonMarkdownCount);
+
+  @override
+  int get hashCode => Object.hash(
+    runtimeType,
+    folderName,
+    skippedCount,
+    ignoredNonMarkdownCount,
+  );
+
+  @override
+  String toString() =>
+      'LibraryTransferDirectoryRefused(folder: $folderName,'
+      ' skipped: $skippedCount)';
+}
+
+/// The library was replaced from a scanned Markdown directory.
+final class LibraryTransferDirectoryDone extends LibraryTransferState {
+  /// Creates directory import completion state.
+  const LibraryTransferDirectoryDone({
+    required this.folderName,
+    required this.entriesImported,
+    required this.categoriesImported,
+    required this.tagsImported,
+    required this.skippedCount,
+    required this.ignoredNonMarkdownCount,
+  });
+
+  /// Selected folder name.
+  final String folderName;
+
+  /// Imported prompt entries.
+  final int entriesImported;
+
+  /// Imported categories.
+  final int categoriesImported;
+
+  /// Imported tags.
+  final int tagsImported;
+
+  /// Skipped invalid Markdown files.
+  final int skippedCount;
+
+  /// Ignored non-Markdown files.
+  final int ignoredNonMarkdownCount;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is LibraryTransferDirectoryDone &&
+          other.folderName == folderName &&
+          other.entriesImported == entriesImported &&
+          other.categoriesImported == categoriesImported &&
+          other.tagsImported == tagsImported &&
+          other.skippedCount == skippedCount &&
+          other.ignoredNonMarkdownCount == ignoredNonMarkdownCount);
+
+  @override
+  int get hashCode => Object.hash(
+    runtimeType,
+    folderName,
+    entriesImported,
+    categoriesImported,
+    tagsImported,
+    skippedCount,
+    ignoredNonMarkdownCount,
+  );
+
+  @override
+  String toString() =>
+      'LibraryTransferDirectoryDone(folder: $folderName,'
+      ' entries: $entriesImported, categories: $categoriesImported,'
+      ' tags: $tagsImported, skipped: $skippedCount)';
 }
 
 /// A verified external copy of the current library is required.

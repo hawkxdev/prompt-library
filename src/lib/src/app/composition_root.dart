@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 
 import '../library/data/drift_library_repository.dart';
 import '../library/data/library_database.dart';
+import '../library/data/usage_event_log.dart';
 import '../library/presentation/library_clipboard.dart';
 import '../library/presentation/library_controller.dart';
 import '../library/presentation/library_document_files.dart';
@@ -57,7 +58,10 @@ final class PromptLibraryComposition {
   /// Creates the production object graph.
   factory PromptLibraryComposition.production() {
     final database = LibraryDatabase();
-    final repository = DriftLibraryRepository(database);
+    final repository = DriftLibraryRepository(
+      database,
+      usageLog: UsageEventJsonlLog(),
+    );
     final controller = LibraryController(repository: repository);
     final clipboard = FlutterLibraryClipboard();
     final applicationSurface = selectApplicationSurface(isIOS: Platform.isIOS);

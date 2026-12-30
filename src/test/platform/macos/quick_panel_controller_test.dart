@@ -9,6 +9,7 @@ import 'package:prompt_library/src/library/models/entry_update.dart';
 import 'package:prompt_library/src/library/models/library_failure.dart';
 import 'package:prompt_library/src/library/models/tag.dart';
 import 'package:prompt_library/src/library/models/library_snapshot.dart';
+import 'package:prompt_library/src/library/models/library_usage.dart';
 import 'package:prompt_library/src/library/presentation/library_clipboard.dart';
 import 'package:prompt_library/src/library/presentation/library_controller.dart';
 import 'package:prompt_library/src/platform/macos/mac_quick_panel_port.dart';
@@ -188,6 +189,7 @@ void main() {
     await _flush();
 
     expect(repository.calls, ['markCopied:entry-1']);
+    expect(repository.copySurfaces, [LibraryCopySurface.quickPanel]);
     expect(controller.state.copied, isTrue);
     expect(delay.waitCalls, 1);
     expect(port.hideCalls, isEmpty);
@@ -928,9 +930,27 @@ final class _ThrowingMetadataRepository implements LibraryRepository {
   Stream<LibrarySnapshot> watchSnapshot() => _snapshots.stream;
 
   @override
-  Future<void> markCopied(String id) async {
+  Future<void> markCopied(
+    String id, {
+    LibraryCopySurface surface = LibraryCopySurface.unknown,
+  }) async {
     throw StateError('metadata adapter failed');
   }
+
+  @override
+  Future<LibrarySnapshot> replaceLibraryPreservingUsage({
+    required LibrarySnapshot expectedCurrent,
+    required LibrarySnapshot replacement,
+    Map<String, String> sourceKeys = const {},
+  }) async => const LibrarySnapshot.empty();
+
+  @override
+  Future<List<LibraryUsageStats>> getUsageStats() async =>
+      const <LibraryUsageStats>[];
+
+  @override
+  Future<List<LibraryUsageEvent>> getUsageEvents() async =>
+      const <LibraryUsageEvent>[];
 
   @override
   Future<LibrarySnapshot> getSnapshot() async => const LibrarySnapshot.empty();

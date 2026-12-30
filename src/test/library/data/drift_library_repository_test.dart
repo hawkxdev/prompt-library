@@ -3201,8 +3201,8 @@ void main() {
       },
     );
 
-    test('schema version stays at 1', () {
-      expect(db.schemaVersion, 1);
+    test('schema version stays at 2', () {
+      expect(db.schemaVersion, 2);
     });
 
     test('export, restore, and reopen round-trip preserves every field on a temporary file database', () async {
@@ -3306,7 +3306,7 @@ void main() {
         sourceDb = null;
 
         targetDb = LibraryDatabase.forTesting(NativeDatabase(targetFile));
-        expect(targetDb.schemaVersion, 1);
+        expect(targetDb.schemaVersion, 2);
         final targetRepo = DriftLibraryRepository(targetDb);
         final restored = await targetRepo.restoreSnapshot(
           expectedCurrent: const LibrarySnapshot.empty(),

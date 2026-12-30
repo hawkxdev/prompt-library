@@ -3,6 +3,8 @@ library;
 
 import 'dart:typed_data';
 
+import '../transfer/markdown_directory_import.dart';
+
 /// Kind of exported document.
 enum DocumentExportKind {
   /// Canonical JSON backup document.
@@ -97,6 +99,62 @@ final class DocumentPickFailure extends DocumentPickResult {
   int get hashCode => Object.hash(runtimeType, code);
 }
 
+/// Result of picking one input directory of Markdown files.
+sealed class DirectoryPickResult {
+  /// Creates a directory pick outcome.
+  const DirectoryPickResult();
+}
+
+/// A directory was picked and fully scanned.
+final class DirectoryPicked extends DirectoryPickResult {
+  /// Creates a scanned directory result.
+  const DirectoryPicked({required this.directory});
+
+  /// Scanned immutable directory data.
+  final ScannedDirectory directory;
+
+  /// Checks value equality.
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DirectoryPicked && other.directory == directory);
+
+  /// Computes hash code.
+  @override
+  int get hashCode => Object.hash(runtimeType, directory);
+}
+
+/// The user cancelled the directory picker.
+final class DirectoryPickCancelled extends DirectoryPickResult {
+  /// Creates a cancelled outcome.
+  const DirectoryPickCancelled();
+}
+
+/// No directory boundary is available on this platform.
+final class DirectoryPickUnavailable extends DirectoryPickResult {
+  /// Creates an unavailable outcome.
+  const DirectoryPickUnavailable();
+}
+
+/// The directory pick or scan failed.
+final class DirectoryPickFailure extends DirectoryPickResult {
+  /// Creates a failed outcome.
+  const DirectoryPickFailure({required this.code});
+
+  /// Stable failure reason.
+  final DocumentFileFailureCode code;
+
+  /// Checks value equality.
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DirectoryPickFailure && other.code == code);
+
+  /// Computes hash code.
+  @override
+  int get hashCode => Object.hash(runtimeType, code);
+}
+
 /// Result of exporting prepared bytes.
 sealed class DocumentExportResult {
   /// Creates an export outcome.
@@ -166,6 +224,9 @@ bool _bytesEqual(Uint8List a, Uint8List b) {
 abstract interface class LibraryDocumentFiles {
   /// Picks and reads one input JSON document.
   Future<DocumentPickResult> pickDocument();
+
+  /// Picks and scans one input Markdown directory.
+  Future<DirectoryPickResult> pickDirectory();
 
   /// Exports prepared bytes under the suggested name.
   Future<DocumentExportResult> exportDocument({

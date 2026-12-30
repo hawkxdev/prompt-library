@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../models/entry.dart';
 import '../models/library_failure.dart';
+import '../models/library_usage.dart';
 import 'library_controller.dart';
 
 /// Writes exact library text.
@@ -41,8 +42,9 @@ Future<LibraryCopyOutcome> copyLibraryEntry({
   required Entry entry,
   required LibraryClipboard clipboard,
   required LibraryController controller,
+  LibraryCopySurface surface = LibraryCopySurface.unknown,
 }) async {
-  final cycle = controller.admitCopyCycle(entry.id);
+  final cycle = controller.admitCopyCycle(entry.id, surface: surface);
   if (cycle == null) {
     return LibraryCopyOutcome.notAdmitted;
   }

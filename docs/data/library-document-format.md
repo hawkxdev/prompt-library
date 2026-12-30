@@ -4,6 +4,8 @@ Version 1: `dev.hawkx.promptlibrary.library`. This is a whole-library contract: 
 
 The JSON root requires `format`, `formatVersion`, `exportedAt`, `entries`, `categories` and `tags`. Nullable fields must be present with null when no data exists. Unknown native-format fields are forbidden.
 
+Local usage metadata, including per-entry copy counts, directory source keys, usage aggregates, timestamped usage event rows and the `usage_events.jsonl` file, is not part of this portable document. Portable JSON version 1 keeps its exact fields; restoring a document reproduces every document field verbatim, including `lastCopiedAt`, and leaves the separate local usage tables in place.
+
 An entry contains `id`, `title`, `body`, `keyword`, `categoryId`, `tagIds`, `isFavorite`, `isArchived`, `createdAt`, `updatedAt` and `lastCopiedAt`. A category contains `id`, `name`, `normalizedName`, `sortOrder` and `createdAt`; a tag contains `id`, `name`, `normalizedName` and `createdAt`.
 
 Body and keyword text are preserved exactly. Dates use `YYYY-MM-DDTHH:mm:ssZ`, years 0001–9999, without fractional seconds or normalization of impossible dates. Identifiers are opaque, unique within each entity type and never normalized. References must exist; repeated tagIds are forbidden. normalizedName equals the trimmed, lowercased name and is unique separately within categories and tags. sortOrder is a signed 64-bit integer; negative values and ties are preserved.
@@ -44,7 +46,7 @@ Dates use YYYY-MM-DDTHH:mm:ssZ, years 0001–9999. Impossible calendar days, 24:
 
 ## Resource limits
 
-Default DocumentLimits: 33 554 432 input or output bytes, container depth 32 and 4096 keys per JSON object. Every limit is positive and can be reduced for tests. A root object or array has depth 1. JSON output size includes the final LF. JSON limits apply to input and canonical output. Markdown is limited by output bytes; there is no Markdown import codec.
+Default DocumentLimits: 33 554 432 input or output bytes, container depth 32 and 4096 keys per JSON object. Every limit is positive and can be reduced for tests. A root object or array has depth 1. JSON output size includes the final LF. JSON limits apply to input and canonical output. Markdown export is limited by output bytes; Markdown directory import reads plain prompt files under one total byte budget and does not restore the exported Markdown backup document.
 
 The streaming builder stops accumulating when a limit is exceeded and returns no partial result. These are document limits, not a storage entry limit or a guarantee of low memory usage: snapshots and decoded objects also consume memory. Measurement of the user library and iPhone behavior belongs to end-to-end acceptance.
 
