@@ -1,15 +1,15 @@
 # Portability verification contract
 
-Track the status of whole-library transfer acceptance in [issue #1](https://github.com/hawkxdev/prompt-library/issues/1). Read the [format](../data/library-document-format.md), [architecture](../architecture/library-transfer.md) and [development guide](../development.md) for the behavior and verification environment. Acceptance requires evidence for the exact revision and platforms tested.
+Whole-library transfer acceptance in the agreed scope is closed as completed in [issue #1](https://github.com/hawkxdev/prompt-library/issues/1). Read the [format](../data/library-document-format.md), [architecture](../architecture/library-transfer.md) and [development guide](../development.md) for the behavior and verification environment. Any new acceptance claim requires evidence for the exact revision and platforms tested.
 
 ## Automated layers
 
 | Layer | Test entry or setup | What it can establish |
 |---|---|---|
-| Codecs and plans | `src/test/library/transfer/` | Strict input validation, exact export, row outcomes and immutable previews |
-| Repository | `src/test/library/data/drift_library_repository_test.dart` | Full-snapshot freshness, atomic replacement/import and rollback |
-| Controller and callers | `src/test/library/presentation/transfer/` and affected desktop/mobile tests | Backup gates, cancellation, maintenance, view reset and keyword editing intent |
-| File-backed journey | Host test using two temporary on-disk databases | Transfer through production controllers, including reopening |
+| Codecs and plans | `src/test/library/transfer/` | Strict input validation, exact export, row outcomes, Markdown directory import plans and immutable previews |
+| Repository | `src/test/library/data/drift_library_repository_test.dart` | Full-snapshot freshness, atomic replacement/import, usage preservation and rollback |
+| Controller and callers | `src/test/library/presentation/transfer/` and affected desktop/mobile tests | Backup gates, directory import flow, cancellation, maintenance, view reset and keyword editing intent |
+| File-backed journey | Host test using two temporary on-disk databases | Transfer and directory replacement through production controllers, including usage preservation and reopening |
 | Guarded platform journey | Platform integration test using temporary on-disk databases | Platform execution of the file-backed journey, with a guard against application-support paths |
 | Native adapters | macOS/iOS `RunnerTests` and channel integration tests | Native registration, lifecycle and file-flow contracts |
 
@@ -23,7 +23,7 @@ For live transfers, compare database state independently of the codec being veri
 
 Text serialization must distinguish SQL NULL from an empty string; bare `hex()` cannot do that. Use an explicit null marker plus hexadecimal text, and quoted numeric values. Prove the comparison with synthetic controls that distinguish null/empty keyword, ignore link insertion order and repeat identically. A `.backup` file may have different physical bytes with the same logical state; a raw-file hash alone cannot compare these two states. Keep database copies and text-bearing dumps private.
 
-## Remaining live acceptance
+## Live acceptance criteria
 
 Record revision-bound evidence for each required item below. Record waived checks separately from verified results.
 

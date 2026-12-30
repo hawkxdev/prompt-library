@@ -10,7 +10,7 @@ This index is the repository-accessible entry to project knowledge. Shared instr
 | Flutter package placement | [Package layout](architecture/flutter-package.md) |
 | Transfer layers and data-loss protection | [Transfer architecture](architecture/library-transfer.md) |
 | Commands, native results and data boundaries | [Development guide](development.md) |
-| Requirements and unfinished work | [Requirements navigation](../specs/README.md) |
+| Requirements and active work | [Requirements navigation](../specs/README.md) |
 | Automated and live portability acceptance | [Portability verification](testing/library-portability.md) |
 | Deferred defects and unverified surfaces | [Known limitations](known-limitations.md) |
 

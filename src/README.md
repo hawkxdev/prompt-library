@@ -48,7 +48,7 @@ Every successful clipboard copy updates the entry copy timestamp at UTC second p
 
 ## Library Transfer
 
-The macOS toolbar beside search and the iPhone search row both expose **Transfer library**. The shared route offers three operations, and the operation state belongs to the application composition: closing the route does not cancel a running operation, and reopening shows its current step.
+The macOS toolbar beside search and the iPhone search row both expose **Transfer library**. The shared route offers export and import operations (JSON and Markdown export, JSON or Raycast file import, and macOS Markdown folder import), and the operation state belongs to the application composition: closing the route does not cancel a running operation, and reopening shows its current step.
 
 - **Export JSON / Export Markdown** prepares a document of the whole library and hands it to the native save flow with a suggested per-day file name. On macOS the file is written through the managed export operation; on iPhone the system share and export flows are used.
 - **Import from file** picks one JSON document. A Prompt Library document opens a full replacement review with per-entity add, remove and modify rows showing every field before and after. A Raycast snippet export opens an import review with per-row choices, conflict handling and unknown-field consent.

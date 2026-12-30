@@ -4,7 +4,7 @@
 
 This root is the complete project boundary and has one Git root. Read `README.md`, `docs/knowledge-index.md`, `specs/README.md` and the assigned requirement owners before substantive work. Use `.agents/skills/project-development/SKILL.md` for local engineering and checks; use `.agents/skills/library-portability/SKILL.md` for transfer changes and verification. Read each selected skill's linked owners and references. Reuse completed reads.
 
-Use the repository sources above for shared work. The current whole-library transfer acceptance task is tracked in [issue #1](https://github.com/hawkxdev/prompt-library/issues/1). Live verification that requires private inputs or owner-operated devices needs a separate assignment and access to those inputs.
+Use the repository sources above for shared work. Whole-library transfer acceptance ([issue #1](https://github.com/hawkxdev/prompt-library/issues/1)) and issues [#8](https://github.com/hawkxdev/prompt-library/issues/8) and [#9](https://github.com/hawkxdev/prompt-library/issues/9) are closed; follow open repository issues or the current explicit assignment for new work. Live verification that requires private inputs or owner-operated devices needs a separate assignment and access to those inputs.
 
 The selected process is repository based with direct local harness execution. Run implementation, tests, linters and builds locally. Do not launch or restore GitHub Actions execution. Keep product acceptance, organizational verification, Git delivery, device installation and distribution separate.
 
