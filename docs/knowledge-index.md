@@ -12,7 +12,7 @@ This index is the repository-accessible entry to project knowledge. Shared instr
 | Commands, native results and data boundaries | [Development guide](development.md) |
 | Requirements and active work | [Requirements navigation](../specs/README.md) |
 | Automated and live portability acceptance | [Portability verification](testing/library-portability.md) |
-| Deferred defects and unverified surfaces | [Known limitations](known-limitations.md) |
+| Product boundaries and unverified surfaces | [Known limitations](known-limitations.md) |
 
 This index lists the selected public documentation, not an export of the internal development archive. Original plans, agent requests, review reports, research artifacts, incident histories and accounting remain local. Public requirements and technical explanations must be usable without those records, private helpers or machine paths.
 

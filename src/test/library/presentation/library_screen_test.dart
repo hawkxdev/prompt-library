@@ -988,6 +988,84 @@ void main() {
     await disposeApp(tester);
   });
 
+  testWidgets('detail Edit and Copy actions survive large text at 720x800', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(720, 800);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await pumpApp(tester);
+    repository.emit(
+      LibrarySnapshot(
+        categories: [testCategory('category-1', 'Work')],
+        tags: [testTag('tag-1', 'Urgent')],
+        entries: [
+          testEntry(
+            'one',
+            title: 'Alpha prompt',
+            body: 'Body text to copy',
+            categoryId: 'category-1',
+            tagIds: const ['tag-1'],
+          ),
+        ],
+      ),
+    );
+    await pumpState(tester);
+
+    expect(tester.takeException(), isNull);
+    final detailRect = tester.getRect(find.byType(LibraryDetail));
+    final editFinder = find.widgetWithText(OutlinedButton, 'Edit');
+    final copyFinder = find.widgetWithText(FilledButton, 'Copy');
+    expect(editFinder, findsOneWidget);
+    expect(copyFinder, findsOneWidget);
+    final editRect = tester.getRect(editFinder);
+    final copyRect = tester.getRect(copyFinder);
+    expect(editRect.left, greaterThanOrEqualTo(detailRect.left));
+    expect(editRect.right, lessThanOrEqualTo(detailRect.right));
+    expect(copyRect.left, greaterThanOrEqualTo(detailRect.left));
+    expect(copyRect.right, lessThanOrEqualTo(detailRect.right));
+
+    await tester.tap(copyFinder);
+    await pumpState(tester);
+    expect(clipboard.values, ['Body text to copy']);
+
+    await tester.tap(editFinder);
+    await tester.pumpAndSettle();
+    expect(find.text('Edit prompt'), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+    await disposeApp(tester);
+  });
+
+  testWidgets(
+    'detail Edit and Copy actions share one row at standard text scale',
+    (tester) async {
+      tester.view.physicalSize = const Size(720, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await pumpApp(tester);
+      repository.emit(
+        LibrarySnapshot(entries: [testEntry('one', title: 'Alpha prompt')]),
+      );
+      await pumpState(tester);
+
+      expect(tester.takeException(), isNull);
+      final editRect = tester.getRect(
+        find.widgetWithText(OutlinedButton, 'Edit'),
+      );
+      final copyRect = tester.getRect(
+        find.widgetWithText(FilledButton, 'Copy'),
+      );
+      expect(editRect.top, copyRect.top);
+      expect(editRect.right, lessThan(copyRect.left));
+      await disposeApp(tester);
+    },
+  );
+
   // === View reset after replacement ===
 
   Future<void> driveRestoreFlow(
