@@ -82,7 +82,8 @@ final class _LibraryScreenState extends State<LibraryScreen> {
     );
     _transferSubscription = widget.transfer.states.listen((state) {
       if (!mounted) return;
-      if (state is LibraryTransferRestoreDone) {
+      if (state is LibraryTransferRestoreDone ||
+          state is LibraryTransferDirectoryDone) {
         widget.controller.resetView();
         setState(() {
           _searchController.clear();

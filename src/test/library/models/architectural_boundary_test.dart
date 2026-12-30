@@ -142,10 +142,15 @@ void main() {
       'lib/src/library/presentation/library_state.dart',
     ];
 
+    const transferIsolatedFiles = [
+      'lib/src/library/transfer/markdown_directory_import.dart',
+    ];
+
     final allIsolatedFiles = [
       ...expectedModelFiles,
       expectedRepositoryFile,
       ...expectedPresentationFiles,
+      ...transferIsolatedFiles,
     ];
 
     // === File existence ===

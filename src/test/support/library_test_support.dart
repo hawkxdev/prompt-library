@@ -486,6 +486,9 @@ final class TestDocumentFiles implements LibraryDocumentFiles {
   /// Result returned by the next pick call.
   DocumentPickResult? pickResult;
 
+  /// Result returned by the next directory pick call.
+  DirectoryPickResult? directoryResult;
+
   /// Result returned by the next export call.
   DocumentExportResult? exportResult;
 
@@ -494,6 +497,9 @@ final class TestDocumentFiles implements LibraryDocumentFiles {
 
   /// Blocks the next pick call until completed.
   Completer<void>? pickGate;
+
+  /// Blocks the next directory pick call until completed.
+  Completer<void>? directoryPickGate;
 
   /// Blocks the next export call until completed.
   Completer<void>? exportGate;
@@ -509,6 +515,16 @@ final class TestDocumentFiles implements LibraryDocumentFiles {
       await gate.future;
     }
     return pickResult!;
+  }
+
+  @override
+  Future<DirectoryPickResult> pickDirectory() async {
+    calls.add('pickDirectory');
+    final gate = directoryPickGate;
+    if (gate != null) {
+      await gate.future;
+    }
+    return directoryResult!;
   }
 
   @override

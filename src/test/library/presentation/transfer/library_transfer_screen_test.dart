@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -19,6 +20,7 @@ import 'package:prompt_library/src/library/presentation/transfer/library_transfe
 import 'package:prompt_library/src/library/transfer/library_document.dart';
 import 'package:prompt_library/src/library/transfer/library_json_codec.dart';
 import 'package:prompt_library/src/library/transfer/library_transfer_plan.dart';
+import 'package:prompt_library/src/library/transfer/markdown_directory_import.dart';
 
 import '../../../support/library_test_support.dart';
 
@@ -140,6 +142,7 @@ void main() {
     expect(find.text('Export JSON'), findsOneWidget);
     expect(find.text('Export Markdown'), findsOneWidget);
     expect(find.text('Import from file…'), findsOneWidget);
+    expect(find.text('Import from folder…'), findsOneWidget);
   });
 
   testWidgets('restore review exposes exact old and new field values', (
@@ -848,6 +851,8 @@ void main() {
         await tester.pump();
         await tester.tap(find.text('Import from file…'));
         await tester.pump();
+        await tester.tap(find.text('Import from folder…'));
+        await tester.pump();
       }, (error, stackTrace) => zoneErrors.add(error));
       expect(zoneErrors, isEmpty);
       expect(find.byKey(const Key('transfer-shutdown-notice')), findsOneWidget);
@@ -1441,6 +1446,7 @@ void main() {
 
       expect(find.semantics.byLabel('Export JSON'), findsOneWidget);
       expect(find.semantics.byLabel('Import from file…'), findsOneWidget);
+      expect(find.semantics.byLabel('Import from folder…'), findsOneWidget);
       handle.dispose();
 
       await tester.runAsync(
@@ -1450,6 +1456,206 @@ void main() {
       final stepHandle = tester.ensureSemantics();
       expect(find.semantics.byLabel('Save…'), findsOneWidget);
       stepHandle.dispose();
+    });
+  });
+
+  group('directory import', () {
+    ScannedDirectory directory(
+      List<({String path, String content})> files, {
+      List<ScannedDirectoryFile> extra = const [],
+      int ignored = 0,
+    }) {
+      return ScannedDirectory(
+        rootName: 'Prompts',
+        ignoredNonMarkdownCount: ignored,
+        markdownFiles: [
+          for (final file in files)
+            ScannedDirectoryFile(
+              relativePath: file.path,
+              bytes: Uint8List.fromList(utf8.encode(file.content)),
+            ),
+          ...extra,
+        ],
+      );
+    }
+
+    testWidgets('shows folder summary, counts and content-free diagnostics', (
+      tester,
+    ) async {
+      repository.emit(
+        LibrarySnapshot(
+          entries: [testEntry('kept-1'), testEntry('kept-2')],
+          categories: [testCategory('c1', 'Old category')],
+          tags: [testTag('t1', 'Old tag')],
+        ),
+      );
+      await tester.runAsync(() => transfer.settled);
+      files.directoryResult = DirectoryPicked(
+        directory: directory(
+          [
+            (
+              path: 'Coding/review.md',
+              content:
+                  '---\nTitle: Review\nTags: [Work]\n---\nSECRET BODY TEXT\n',
+            ),
+            (path: 'Root.md', content: 'Root body\n'),
+          ],
+          extra: [
+            ScannedDirectoryFile(
+              relativePath: 'Coding/bad.md',
+              bytes: Uint8List.fromList([0xFF, 0xFE]),
+            ),
+          ],
+          ignored: 2,
+        ),
+      );
+      await tester.runAsync(() => transfer.startDirectoryImport());
+      await pumpScreen(tester);
+
+      expect(
+        find.byKey(const Key('transfer-directory-review')),
+        findsOneWidget,
+      );
+      expect(find.text('Folder: Prompts'), findsOneWidget);
+      expect(
+        find.text('Will remove: 2 entries, 1 categories, 1 tags.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Will import: 2 entries, 1 categories, 1 tags.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Skipped Markdown files: 1'), findsOneWidget);
+      expect(find.textContaining('Coding/bad.md: invalidUtf8'), findsOneWidget);
+      expect(find.textContaining('SECRET BODY TEXT'), findsNothing);
+      expect(find.text('Replace library'), findsOneWidget);
+      expect(
+        find.byKey(const Key('transfer-directory-replace')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('transfer-review-cancel')));
+      await tester.pump();
+      expect(transfer.state, const LibraryTransferIdle());
+      expect(
+        repository.calls,
+        isNot(contains('replaceLibraryPreservingUsage')),
+      );
+    });
+
+    testWidgets('confirms without backup and shows completion summary', (
+      tester,
+    ) async {
+      repository.emit(LibrarySnapshot(entries: [testEntry('kept-1')]));
+      await tester.runAsync(() => transfer.settled);
+      files.directoryResult = DirectoryPicked(
+        directory: directory([
+          (
+            path: 'Coding/review.md',
+            content: '---\nTitle: Review\nTags: [Work]\n---\nReview body',
+          ),
+        ], ignored: 3),
+      );
+      await tester.runAsync(() => transfer.startDirectoryImport());
+      await pumpScreen(tester);
+
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const Key('transfer-directory-replace')));
+        await transfer.settled;
+      });
+      await tester.runAsync(() => transfer.settled);
+      await tester.pump();
+
+      expect(find.byKey(const Key('transfer-directory-done')), findsOneWidget);
+      expect(find.text('Library replaced'), findsOneWidget);
+      expect(find.text('Folder: Prompts'), findsOneWidget);
+      expect(
+        find.textContaining('Imported entries: 1, categories: 1, tags: 1.'),
+        findsOneWidget,
+      );
+      expect(repository.calls, contains('replaceLibraryPreservingUsage'));
+      expect(repository.calls, isNot(contains('createBackupCopy')));
+
+      await tester.tap(find.byKey(const Key('transfer-directory-done-button')));
+      await tester.pump();
+      expect(transfer.state, const LibraryTransferIdle());
+    });
+
+    testWidgets('refuses a folder with no valid prompts and changes nothing', (
+      tester,
+    ) async {
+      repository.emit(LibrarySnapshot(entries: [testEntry('kept-1')]));
+      await tester.runAsync(() => transfer.settled);
+      files.directoryResult = DirectoryPicked(
+        directory: directory([
+          (path: 'empty.md', content: '---\nTitle: Empty\n---\n \n'),
+        ], ignored: 4),
+      );
+      await tester.runAsync(() => transfer.startDirectoryImport());
+      await pumpScreen(tester);
+
+      expect(
+        find.byKey(const Key('transfer-directory-refused')),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(
+          'No valid Markdown prompts were found in "Prompts".',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Nothing was changed.'), findsOneWidget);
+      expect(
+        repository.calls,
+        isNot(contains('replaceLibraryPreservingUsage')),
+      );
+      expect(
+        await repository.getSnapshot(),
+        LibrarySnapshot(entries: [testEntry('kept-1')]),
+      );
+
+      await tester.tap(
+        find.byKey(const Key('transfer-directory-refused-back')),
+      );
+      await tester.pump();
+      expect(transfer.state, const LibraryTransferIdle());
+    });
+
+    testWidgets('shows stale movement and unavailable platform failures', (
+      tester,
+    ) async {
+      repository.emit(LibrarySnapshot(entries: [testEntry('kept-1')]));
+      await tester.runAsync(() => transfer.settled);
+      files.directoryResult = DirectoryPicked(
+        directory: directory([(path: 'a.md', content: 'Body')]),
+      );
+      await tester.runAsync(() => transfer.startDirectoryImport());
+      await pumpScreen(tester);
+      expect(transfer.state, isA<LibraryTransferDirectoryReview>());
+
+      await tester.runAsync(() async {
+        repository.emit(LibrarySnapshot(entries: [testEntry('changed-1')]));
+        await Future<void>.delayed(Duration.zero);
+      });
+      await tester.pump();
+      expect(transfer.state, const LibraryTransferStale());
+      expect(
+        find.textContaining('The library changed during the operation.'),
+        findsOneWidget,
+      );
+
+      await tester.runAsync(() async {
+        files.directoryResult = const DirectoryPickUnavailable();
+        transfer.cancel();
+        await transfer.startDirectoryImport();
+        await Future<void>.delayed(Duration.zero);
+      });
+      await tester.pump();
+      expect(find.byKey(const Key('transfer-failed')), findsOneWidget);
+      expect(
+        find.textContaining('File transfer is unavailable'),
+        findsOneWidget,
+      );
     });
   });
 }

@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -24,6 +25,7 @@ import 'package:prompt_library/src/library/presentation/transfer/library_transfe
 import 'package:prompt_library/src/library/presentation/transfer/library_transfer_state.dart';
 import 'package:prompt_library/src/library/transfer/library_document.dart';
 import 'package:prompt_library/src/library/transfer/library_json_codec.dart';
+import 'package:prompt_library/src/library/transfer/markdown_directory_import.dart';
 
 import '../../support/library_test_support.dart';
 
@@ -1225,6 +1227,88 @@ void main() {
       isEmpty,
       reason: 'the surface search field is cleared',
     );
+    await disposeApp(tester);
+  });
+
+  Future<void> driveDirectoryFlow(
+    WidgetTester tester,
+    List<({String path, String content})> directoryFiles,
+  ) async {
+    files.directoryResult = DirectoryPicked(
+      directory: ScannedDirectory(
+        rootName: 'Prompts',
+        markdownFiles: [
+          for (final file in directoryFiles)
+            ScannedDirectoryFile(
+              relativePath: file.path,
+              bytes: Uint8List.fromList(utf8.encode(file.content)),
+            ),
+        ],
+      ),
+    );
+    await tester.runAsync(() => transfer.startDirectoryImport());
+    await tester.runAsync(() => transfer.applyDirectoryImport());
+  }
+
+  testWidgets('directory replacement resets view state and scroll', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    repository.emit(
+      LibrarySnapshot(
+        entries: [
+          for (var i = 0; i < 60; i++)
+            testEntry('old-$i', title: 'Old ${i.toString().padLeft(3, '0')}'),
+        ],
+      ),
+    );
+    await pumpState(tester);
+    await tester.enterText(find.byKey(const Key('library-search')), 'Old 001');
+    await pumpState(tester);
+    controller.setFilter(
+      LibraryFilter(searchQuery: 'Old 001', categoryId: 'missing'),
+    );
+    controller.setFilter(LibraryFilter(searchQuery: 'Old 001'));
+    await tester.fling(
+      find.byType(ListView),
+      const Offset(0, -800),
+      1000,
+      warnIfMissed: false,
+    );
+    await pumpState(tester);
+
+    await driveDirectoryFlow(tester, [
+      for (var i = 0; i < 60; i++)
+        (
+          path: 'Dir/Restored ${i.toString().padLeft(3, '0')}.md',
+          content: 'Restored ${i.toString().padLeft(3, '0')} body',
+        ),
+    ]);
+    await pumpState(tester);
+
+    expect(controller.state.filter, LibraryFilter());
+    expect(controller.state.visibleEntries.first.title, 'Restored 000');
+    expect(
+      controller.state.selectedEntryId,
+      controller.state.visibleEntries.first.id,
+    );
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const Key('library-search')))
+          .controller
+          ?.text,
+      isEmpty,
+      reason: 'the desktop search field is cleared',
+    );
+    final firstRow = find.descendant(
+      of: find.byType(ListView).first,
+      matching: find.text('Restored 000'),
+    );
+    expect(firstRow, findsOneWidget, reason: 'the list returns to the top');
+    final rowRect = tester.getRect(firstRow);
+    final listRect = tester.getRect(find.byType(ListView).first);
+    expect(rowRect.top, greaterThanOrEqualTo(listRect.top));
+    expect(rowRect.bottom, lessThanOrEqualTo(listRect.bottom));
     await disposeApp(tester);
   });
 

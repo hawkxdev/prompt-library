@@ -3,15 +3,21 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:prompt_library/src/library/presentation/library_clipboard.dart';
 
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:prompt_library/src/library/data/drift_library_repository.dart';
 import 'package:prompt_library/src/library/data/library_database.dart';
+import 'package:prompt_library/src/library/data/usage_event_log.dart';
 import 'package:prompt_library/src/library/models/entry_input.dart';
 import 'package:prompt_library/src/library/models/library_snapshot.dart';
+import 'package:prompt_library/src/library/models/library_usage.dart';
 import 'package:prompt_library/src/library/presentation/library_controller.dart';
 import 'package:prompt_library/src/library/presentation/library_document_files.dart';
 import 'package:prompt_library/src/library/presentation/transfer/library_transfer_controller.dart';
@@ -19,10 +25,15 @@ import 'package:prompt_library/src/library/presentation/transfer/library_transfe
 import 'package:prompt_library/src/library/transfer/library_document.dart';
 import 'package:prompt_library/src/library/transfer/library_json_codec.dart';
 import 'package:prompt_library/src/library/transfer/library_transfer_plan.dart';
+import 'package:prompt_library/src/library/transfer/markdown_directory_import.dart';
 
 import '../../../support/library_test_support.dart';
 
 void main() {
+  setUpAll(() {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  });
+
   late LibraryDatabase database;
   late DriftLibraryRepository repository;
   late LibraryController library;
@@ -199,6 +210,182 @@ void main() {
       await transfer.apply();
       expect(transfer.state, isA<LibraryTransferRestoreDone>());
       expect(await repository.getSnapshot(), incoming);
+    },
+  );
+
+  test(
+    'file-backed directory replacement preserves usage across reopen',
+    () async {
+      final temp = await Directory.systemTemp.createTemp('directory-transfer-');
+      LibraryDatabase? fileDb;
+      LibraryController? fileLibrary;
+      LibraryTransferController? fileTransfer;
+      try {
+        final dbFile = File(p.join(temp.path, 'library.sqlite'));
+        final jsonlPath = p.join(temp.path, 'usage_events.jsonl');
+        var now = DateTime.utc(2026, 9, 1, 10);
+        fileDb = LibraryDatabase.forTesting(NativeDatabase(dbFile));
+        var fileRepository = DriftLibraryRepository(
+          fileDb,
+          clock: () => now,
+          usageLog: UsageEventJsonlLog(path: jsonlPath),
+        );
+        fileLibrary = LibraryController(repository: fileRepository);
+        final directoryFiles = TestDocumentFiles();
+        fileTransfer = LibraryTransferController(
+          repository: fileRepository,
+          library: fileLibrary,
+          files: directoryFiles,
+          now: () => DateTime.utc(2026, 9, 13, 12),
+        );
+
+        final category = await fileRepository.createCategory('Coding');
+        final entry = await fileRepository.createEntry(
+          EntryInput(
+            title: 'Review Checklist',
+            body: 'Old body',
+            categoryId: category.id,
+          ),
+        );
+        now = DateTime.utc(2026, 9, 1, 10, 1);
+        await fileRepository.markCopied(entry.id);
+        now = DateTime.utc(2026, 9, 1, 10, 2);
+        await fileRepository.markCopied(
+          entry.id,
+          surface: LibraryCopySurface.desktop,
+        );
+        final eventsBefore = await fileRepository.getUsageEvents();
+        expect(eventsBefore, hasLength(2));
+
+        directoryFiles.directoryResult = DirectoryPicked(
+          directory: ScannedDirectory(
+            rootName: 'Prompts',
+            markdownFiles: [
+              ScannedDirectoryFile(
+                relativePath: 'Coding/review-checklist.md',
+                bytes: Uint8List.fromList(
+                  utf8.encode(
+                    '---\nTitle: Review Checklist\nTags: [Work]\n---\n'
+                    'Imported body',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+        await fileTransfer.startDirectoryImport();
+        expect(fileTransfer.state, isA<LibraryTransferDirectoryReview>());
+        await fileTransfer.applyDirectoryImport();
+        expect(fileTransfer.state, isA<LibraryTransferDirectoryDone>());
+        expect(fileLibrary.state.isUnderMaintenance, isFalse);
+
+        final replaced = await fileRepository.getSnapshot();
+        expect(replaced.entries.single.title, 'Review Checklist');
+        expect(replaced.entries.single.body, 'Imported body');
+        expect(
+          replaced.entries.single.lastCopiedAt,
+          DateTime.utc(2026, 9, 1, 10, 2),
+        );
+        final statsAfterReplace = await fileRepository.getUsageStats();
+        final pathKey = statsAfterReplace.singleWhere(
+          (stat) => stat.usageKey == 'path:Coding/review-checklist.md',
+        );
+        expect(pathKey.copyCount, 2);
+        expect(pathKey.lastCopiedAt, DateTime.utc(2026, 9, 1, 10, 2));
+        expect(await fileRepository.getUsageEvents(), eventsBefore);
+
+        await fileTransfer.dispose();
+        fileTransfer = null;
+        await fileLibrary.dispose();
+        fileLibrary = null;
+        await fileDb.close();
+        fileDb = null;
+
+        fileDb = LibraryDatabase.forTesting(NativeDatabase(dbFile));
+        fileRepository = DriftLibraryRepository(
+          fileDb,
+          clock: () => now,
+          usageLog: UsageEventJsonlLog(path: jsonlPath),
+        );
+        expect(fileDb.schemaVersion, 2);
+        final reopened = await fileRepository.getSnapshot();
+        expect(reopened.entries.single.title, 'Review Checklist');
+        expect(reopened.entries.single.body, 'Imported body');
+        expect(
+          reopened.entries.single.lastCopiedAt,
+          DateTime.utc(2026, 9, 1, 10, 2),
+        );
+        final reopenedRow = await fileDb.select(fileDb.entries).getSingle();
+        expect(reopenedRow.sourceKey, 'Coding/review-checklist.md');
+        expect(reopenedRow.copyCount, 2);
+        expect(
+          (await fileRepository.getUsageStats())
+              .singleWhere(
+                (stat) => stat.usageKey == 'path:Coding/review-checklist.md',
+              )
+              .copyCount,
+          2,
+        );
+        expect(await fileRepository.getUsageEvents(), hasLength(2));
+
+        now = DateTime.utc(2026, 9, 1, 11);
+        await fileRepository.markCopied(
+          reopened.entries.single.id,
+          surface: LibraryCopySurface.mobile,
+        );
+        final afterCopyRow = await fileDb.select(fileDb.entries).getSingle();
+        expect(afterCopyRow.copyCount, 3);
+        expect(
+          (await fileRepository.getUsageStats())
+              .singleWhere(
+                (stat) => stat.usageKey == 'path:Coding/review-checklist.md',
+              )
+              .copyCount,
+          3,
+        );
+        final eventsAfterCopy = await fileRepository.getUsageEvents();
+        expect(eventsAfterCopy, hasLength(3));
+        expect(eventsAfterCopy.last.surface, LibraryCopySurface.mobile);
+        expect(
+          File(jsonlPath).readAsLinesSync().where((line) => line.isNotEmpty),
+          hasLength(3),
+        );
+
+        await fileDb.close();
+        fileDb = null;
+        fileDb = LibraryDatabase.forTesting(NativeDatabase(dbFile));
+        fileRepository = DriftLibraryRepository(
+          fileDb,
+          clock: () => DateTime.utc(2026, 9, 1, 11, 5),
+          usageLog: UsageEventJsonlLog(path: jsonlPath),
+        );
+        final secondReopen = await fileRepository.getSnapshot();
+        expect(
+          secondReopen.entries.single.lastCopiedAt,
+          DateTime.utc(2026, 9, 1, 11),
+        );
+        final finalRow = await fileDb.select(fileDb.entries).getSingle();
+        expect(finalRow.copyCount, 3);
+        expect(finalRow.sourceKey, 'Coding/review-checklist.md');
+        expect(
+          (await fileRepository.getUsageStats())
+              .singleWhere(
+                (stat) => stat.usageKey == 'path:Coding/review-checklist.md',
+              )
+              .copyCount,
+          3,
+        );
+        expect(await fileRepository.getUsageEvents(), hasLength(3));
+        await fileDb.close();
+        fileDb = null;
+      } finally {
+        await fileTransfer?.dispose();
+        await fileLibrary?.dispose();
+        await fileDb?.close();
+        if (temp.existsSync()) {
+          temp.deleteSync(recursive: true);
+        }
+      }
     },
   );
 }

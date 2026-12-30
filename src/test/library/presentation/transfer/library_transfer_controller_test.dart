@@ -2,6 +2,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +23,7 @@ import 'package:prompt_library/src/library/presentation/transfer/library_transfe
 import 'package:prompt_library/src/library/transfer/library_document.dart';
 import 'package:prompt_library/src/library/transfer/library_json_codec.dart';
 import 'package:prompt_library/src/library/transfer/library_transfer_plan.dart';
+import 'package:prompt_library/src/library/transfer/markdown_directory_import.dart';
 
 import '../../../support/library_test_support.dart';
 
@@ -1424,6 +1426,197 @@ void main() {
         expect(repository.calls, isNot(contains('markCopied:kept-1')));
       },
     );
+  });
+
+  group('directory import', () {
+    ScannedDirectory directory(
+      List<({String path, String content})> files, {
+      String rootName = 'Prompts',
+      int ignoredNonMarkdownCount = 0,
+    }) {
+      return ScannedDirectory(
+        rootName: rootName,
+        ignoredNonMarkdownCount: ignoredNonMarkdownCount,
+        markdownFiles: [
+          for (final file in files)
+            ScannedDirectoryFile(
+              relativePath: file.path,
+              bytes: Uint8List.fromList(utf8.encode(file.content)),
+            ),
+        ],
+      );
+    }
+
+    test('maps cancelled, unavailable and failure directory picks', () async {
+      files.directoryResult = const DirectoryPickCancelled();
+      await controller.startDirectoryImport();
+      expect(controller.state, const LibraryTransferIdle());
+      expect(files.calls, ['pickDirectory']);
+
+      files.directoryResult = const DirectoryPickUnavailable();
+      await controller.startDirectoryImport();
+      expect(controller.state, const LibraryTransferFailed());
+
+      files.directoryResult = const DirectoryPickFailure(
+        code: DocumentFileFailureCode.limitExceeded,
+      );
+      await controller.startDirectoryImport();
+      expect(
+        controller.state,
+        const LibraryTransferFailed(
+          code: DocumentFileFailureCode.limitExceeded,
+        ),
+      );
+    });
+
+    test('builds a full directory review plan without applying', () async {
+      repository.emit(
+        LibrarySnapshot(
+          entries: [testEntry('kept-1'), testEntry('kept-2')],
+          categories: [testCategory('old-cat', 'Old category')],
+          tags: [testTag('old-tag', 'Old tag')],
+        ),
+      );
+      await pumpEventQueue();
+      files.directoryResult = DirectoryPicked(
+        directory: directory([
+          (
+            path: 'Coding/review.md',
+            content: '---\nTitle: Review\nTags: [Work]\n---\nReview body\n',
+          ),
+          (path: 'Root.md', content: 'Root body\n'),
+          (path: 'Coding/empty.md', content: '---\nTitle: Empty\n---\n  \n'),
+        ], ignoredNonMarkdownCount: 2),
+      );
+
+      await controller.startDirectoryImport();
+
+      final review = controller.state as LibraryTransferDirectoryReview;
+      final plan = review.plan;
+      expect(plan.folderName, 'Prompts');
+      expect(plan.entriesToDelete, 2);
+      expect(plan.categoriesToDelete, 1);
+      expect(plan.tagsToDelete, 1);
+      expect(plan.entriesToImport, 2);
+      expect(plan.categoriesToImport, 1);
+      expect(plan.tagsToImport, 1);
+      expect(plan.ignoredNonMarkdownCount, 2);
+      expect(plan.diagnostics.single.relativePath, 'Coding/empty.md');
+      expect(plan.diagnostics.single.code, DirectoryImportSkipCode.emptyBody);
+      expect(plan.sourceKeys.values.toSet(), {'Coding/review.md', 'Root.md'});
+      expect(
+        repository.calls,
+        isNot(contains('replaceLibraryPreservingUsage')),
+      );
+    });
+
+    test('cancelling directory review leaves the library untouched', () async {
+      repository.emit(LibrarySnapshot(entries: [testEntry('kept-1')]));
+      await pumpEventQueue();
+      final before = await repository.getSnapshot();
+      files.directoryResult = DirectoryPicked(
+        directory: directory([(path: 'a.md', content: 'Body')]),
+      );
+      await controller.startDirectoryImport();
+      expect(controller.state, isA<LibraryTransferDirectoryReview>());
+
+      controller.cancel();
+
+      expect(controller.state, const LibraryTransferIdle());
+      expect(await repository.getSnapshot(), before);
+      expect(
+        repository.calls,
+        isNot(contains('replaceLibraryPreservingUsage')),
+      );
+    });
+
+    test('invalidates directory review when the library changes', () async {
+      repository.emit(LibrarySnapshot(entries: [testEntry('kept-1')]));
+      await pumpEventQueue();
+      files.directoryResult = DirectoryPicked(
+        directory: directory([(path: 'a.md', content: 'Body')]),
+      );
+      await controller.startDirectoryImport();
+      expect(controller.state, isA<LibraryTransferDirectoryReview>());
+
+      repository.emit(LibrarySnapshot(entries: [testEntry('moved-1')]));
+      await pumpEventQueue();
+
+      expect(controller.state, const LibraryTransferStale());
+      await controller.applyDirectoryImport();
+      expect(controller.state, const LibraryTransferStale());
+      expect(
+        repository.calls,
+        isNot(contains('replaceLibraryPreservingUsage')),
+      );
+    });
+
+    test(
+      'replaces the library and reports directory completion counts',
+      () async {
+        repository.emit(LibrarySnapshot(entries: [testEntry('kept-1')]));
+        await pumpEventQueue();
+        files.directoryResult = DirectoryPicked(
+          directory: directory([
+            (
+              path: 'Coding/review.md',
+              content: '---\nTitle: Review\nTags: [Work]\n---\nReview body',
+            ),
+            (path: 'Root.md', content: 'Root body'),
+          ], ignoredNonMarkdownCount: 3),
+        );
+        await controller.startDirectoryImport();
+        final review = controller.state as LibraryTransferDirectoryReview;
+        expect(review.plan.entriesToImport, 2);
+
+        await controller.applyDirectoryImport();
+
+        final done = controller.state as LibraryTransferDirectoryDone;
+        expect(done.folderName, 'Prompts');
+        expect(done.entriesImported, 2);
+        expect(done.categoriesImported, 1);
+        expect(done.tagsImported, 1);
+        expect(done.skippedCount, 0);
+        expect(done.ignoredNonMarkdownCount, 3);
+        expect(repository.calls, contains('replaceLibraryPreservingUsage'));
+        expect(library.state.isUnderMaintenance, isFalse);
+        final snapshot = await repository.getSnapshot();
+        expect(snapshot.entries.map((entry) => entry.title).toSet(), {
+          'Review',
+          'Root',
+        });
+        expect(snapshot.categories.single.name, 'Coding');
+      },
+    );
+
+    test('refuses replacement when no valid entries exist', () async {
+      repository.emit(LibrarySnapshot(entries: [testEntry('kept-1')]));
+      await pumpEventQueue();
+      final before = await repository.getSnapshot();
+      files.directoryResult = DirectoryPicked(
+        directory: directory([
+          (path: 'empty.md', content: '---\nTitle: X\n---\n\n'),
+        ], ignoredNonMarkdownCount: 4),
+      );
+
+      await controller.startDirectoryImport();
+
+      expect(
+        controller.state,
+        const LibraryTransferDirectoryRefused(
+          folderName: 'Prompts',
+          skippedCount: 1,
+          ignoredNonMarkdownCount: 4,
+        ),
+      );
+      expect(
+        repository.calls,
+        isNot(contains('replaceLibraryPreservingUsage')),
+      );
+      expect(await repository.getSnapshot(), before);
+      controller.cancel();
+      expect(controller.state, const LibraryTransferIdle());
+    });
   });
 }
 

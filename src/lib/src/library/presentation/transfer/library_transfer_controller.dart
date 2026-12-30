@@ -6,6 +6,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:uuid/uuid.dart';
 
 import '../../data/library_repository.dart';
 import '../../models/library_failure.dart';
@@ -14,6 +15,7 @@ import '../../transfer/library_document.dart';
 import '../../transfer/library_json_codec.dart';
 import '../../transfer/library_markdown_export.dart';
 import '../../transfer/library_transfer_plan.dart';
+import '../../transfer/markdown_directory_import.dart';
 import '../../transfer/raycast_snippet_decoder.dart';
 import '../library_controller.dart';
 import '../library_document_files.dart';
@@ -63,6 +65,7 @@ final class LibraryTransferController {
   LibraryTransferState? _review;
   LibrarySnapshot? _pendingRestore;
   RaycastImportPlan? _pendingRaycast;
+  DirectoryImportPlan? _pendingDirectory;
   bool _maintenanceActive = false;
   bool _staleDuringOperation = false;
   LibraryFailure? _snapshotFailure;
@@ -184,6 +187,24 @@ final class LibraryTransferController {
           _emit(LibraryTransferFailed(code: failure.code));
         case final DocumentPicked picked:
           await _classify(picked.bytes);
+      }
+    });
+  }
+
+  /// Picks one directory of Markdown prompts and plans replacement.
+  Future<void> startDirectoryImport() {
+    return _runOperation(() async {
+      final result = await _files.pickDirectory();
+      if (_isDisposed) return;
+      switch (result) {
+        case DirectoryPickCancelled():
+          return;
+        case DirectoryPickUnavailable():
+          _emit(const LibraryTransferFailed());
+        case final DirectoryPickFailure failure:
+          _emit(LibraryTransferFailed(code: failure.code));
+        case final DirectoryPicked picked:
+          await _classifyDirectory(picked.directory);
       }
     });
   }
@@ -362,6 +383,62 @@ final class LibraryTransferController {
     });
   }
 
+  /// Applies a reviewed directory replacement without external backup.
+  Future<void> applyDirectoryImport() {
+    return _runOperation(() async {
+      final plan = _pendingDirectory;
+      if (_state is! LibraryTransferDirectoryReview ||
+          _expected == null ||
+          plan == null) {
+        return;
+      }
+      _emit(const LibraryTransferApplying());
+      await _library.beginMaintenance();
+      _maintenanceActive = true;
+      try {
+        final live = await _repository.getSnapshot();
+        if (_isDisposed) return;
+        if (live != _expected) {
+          _clearWorking();
+          _emit(const LibraryTransferStale());
+          return;
+        }
+        await _repository.replaceLibraryPreservingUsage(
+          expectedCurrent: _expected!,
+          replacement: plan.incomingSnapshot,
+          sourceKeys: plan.sourceKeys,
+        );
+        if (_isDisposed) return;
+        final done = LibraryTransferDirectoryDone(
+          folderName: plan.folderName,
+          entriesImported: plan.entriesToImport,
+          categoriesImported: plan.categoriesToImport,
+          tagsImported: plan.tagsToImport,
+          skippedCount: plan.diagnostics.length,
+          ignoredNonMarkdownCount: plan.ignoredNonMarkdownCount,
+        );
+        _clearWorking();
+        _emit(done);
+      } on StaleSnapshotLibraryFailure {
+        // The transactional expectedCurrent check is the last staleness
+        // bound; the review must not be offered again after movement.
+        if (!_isDisposed) {
+          _clearWorking();
+          _emit(const LibraryTransferStale());
+        }
+      } on LibraryFailure catch (failure) {
+        if (!_isDisposed) {
+          _emit(LibraryTransferFailed(libraryFailure: failure));
+        }
+      } finally {
+        if (_maintenanceActive) {
+          _library.endMaintenance();
+          _maintenanceActive = false;
+        }
+      }
+    });
+  }
+
   /// Returns a failed application to the still-valid review.
   void resumeReview() {
     _ensureActive();
@@ -436,6 +513,56 @@ final class LibraryTransferController {
     } on DocumentFailure catch (failure) {
       _clearWorking();
       _emit(LibraryTransferUnsupportedFile(failure: failure));
+    }
+  }
+
+  Future<void> _classifyDirectory(ScannedDirectory directory) async {
+    try {
+      final expected = await _repository.getSnapshot();
+      if (_isDisposed) return;
+      final plan = await _planDirectory(
+        directory,
+        expected,
+        _secondsNow(),
+        _limits,
+      );
+      if (_isDisposed) return;
+      // Confirm the captured snapshot after planning, closing the window
+      // between the first read and the planner resuming.
+      final confirmed = await _repository.getSnapshot();
+      if (_isDisposed) return;
+      final unchanged =
+          identical(confirmed, expected) ||
+          await _snapshotsMatch(confirmed, expected);
+      if (_isDisposed) return;
+      if (!unchanged) {
+        _clearWorking();
+        _emit(const LibraryTransferStale());
+        return;
+      }
+      if (!plan.hasValidEntries) {
+        _clearWorking();
+        _emit(
+          LibraryTransferDirectoryRefused(
+            folderName: plan.folderName,
+            skippedCount: plan.diagnostics.length,
+            ignoredNonMarkdownCount: plan.ignoredNonMarkdownCount,
+          ),
+        );
+        return;
+      }
+      final review = LibraryTransferDirectoryReview(plan: plan);
+      _expected = expected;
+      _raycastSource = null;
+      _selection = null;
+      _pendingRestore = null;
+      _pendingRaycast = null;
+      _pendingDirectory = plan;
+      _review = review;
+      _emit(review);
+    } on DocumentFailure catch (failure) {
+      _clearWorking();
+      _emit(LibraryTransferFailed(failure: failure));
     }
   }
 
@@ -563,6 +690,7 @@ final class LibraryTransferController {
     _review = null;
     _pendingRestore = null;
     _pendingRaycast = null;
+    _pendingDirectory = null;
   }
 
   void _returnToReview() {
@@ -740,6 +868,21 @@ Future<RaycastImportPlan> _planRaycast(
   RaycastSelection selection,
 ) => Isolate.run(
   () => RaycastImportPlan.build(source, expected, selection: selection),
+);
+
+/// Builds a pure Markdown directory plan in a worker isolate.
+Future<DirectoryImportPlan> _planDirectory(
+  ScannedDirectory directory,
+  LibrarySnapshot expected,
+  DateTime importedAt,
+  DocumentLimits limits,
+) => Isolate.run(
+  () => MarkdownDirectoryImporter(limits: limits).build(
+    directory: directory,
+    expectedSnapshot: expected,
+    importedAt: importedAt,
+    generateId: () => const Uuid().v4(),
+  ),
 );
 
 /// Compares every snapshot field in a worker isolate.

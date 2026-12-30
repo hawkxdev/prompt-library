@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../../transfer/library_transfer_plan.dart';
+import '../../transfer/markdown_directory_import.dart';
 import '../library_document_files.dart';
 import '../library_failure_message.dart';
 import 'library_transfer_controller.dart';
@@ -124,6 +125,9 @@ final class _LibraryTransferScreenState extends State<LibraryTransferScreen> {
                   LibraryTransferRestoreReview done => _buildRestoreReview(
                     done.plan,
                   ),
+                  LibraryTransferDirectoryReview done => _buildDirectoryReview(
+                    done.plan,
+                  ),
                   LibraryTransferRaycastReview done => _buildRaycastReview(
                     done.plan,
                   ),
@@ -148,6 +152,12 @@ final class _LibraryTransferScreenState extends State<LibraryTransferScreen> {
                   ),
                   LibraryTransferRestoreDone done => _scroll(
                     _buildRestoreDone(done),
+                  ),
+                  LibraryTransferDirectoryDone done => _scroll(
+                    _buildDirectoryDone(done),
+                  ),
+                  LibraryTransferDirectoryRefused refused => _scroll(
+                    _buildDirectoryRefused(refused),
                   ),
                   LibraryTransferImportDone done => _scroll(
                     _buildImportDone(done),
@@ -223,6 +233,15 @@ final class _LibraryTransferScreenState extends State<LibraryTransferScreen> {
               _runOperationGuarded(() => widget.transfer.startImport()),
           icon: const Icon(Icons.file_upload_outlined),
           label: const Text('Import from file…'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          key: const Key('transfer-import-directory'),
+          onPressed: () => _runOperationGuarded(
+            () => widget.transfer.startDirectoryImport(),
+          ),
+          icon: const Icon(Icons.folder_open_outlined),
+          label: const Text('Import from folder…'),
         ),
       ],
     );
@@ -345,6 +364,8 @@ final class _LibraryTransferScreenState extends State<LibraryTransferScreen> {
     required int count,
     required IndexedWidgetBuilder rowBuilder,
     required Key continueKey,
+    String continueLabel = 'Continue…',
+    VoidCallback? onContinue,
   }) {
     return CustomScrollView(
       key: key,
@@ -361,10 +382,12 @@ final class _LibraryTransferScreenState extends State<LibraryTransferScreen> {
               const SizedBox(height: 12),
               FilledButton(
                 key: continueKey,
-                onPressed: () => _runOperationGuarded(
-                  () => widget.transfer.continueFromReview(),
-                ),
-                child: const Text('Continue…'),
+                onPressed:
+                    onContinue ??
+                    () => _runOperationGuarded(
+                      () => widget.transfer.continueFromReview(),
+                    ),
+                child: Text(continueLabel),
               ),
               const SizedBox(height: 8),
               TextButton(
@@ -388,6 +411,69 @@ final class _LibraryTransferScreenState extends State<LibraryTransferScreen> {
         if (row.kind != EntityChangeKind.unchanged)
           ('$collection ${row.kind.name}: ${row.id}', row),
     ];
+  }
+
+  /// Presents the directory replacement summary and diagnostics.
+  Widget _buildDirectoryReview(DirectoryImportPlan plan) {
+    final diagnostics = plan.diagnostics;
+    return _reviewList(
+      key: const Key('transfer-directory-review'),
+      heading: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Review folder import',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Folder: ${plan.folderName}',
+            key: const Key('transfer-directory-folder'),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Will remove: ${plan.entriesToDelete} entries,'
+            ' ${plan.categoriesToDelete} categories,'
+            ' ${plan.tagsToDelete} tags.',
+            key: const Key('transfer-directory-remove-counts'),
+          ),
+          Text(
+            'Will import: ${plan.entriesToImport} entries,'
+            ' ${plan.categoriesToImport} categories,'
+            ' ${plan.tagsToImport} tags.',
+            key: const Key('transfer-directory-import-counts'),
+          ),
+          Text(
+            'Skipped Markdown files: ${diagnostics.length},'
+            ' ignored non-Markdown files:'
+            ' ${plan.ignoredNonMarkdownCount}.',
+            key: const Key('transfer-directory-skipped-counts'),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'No external backup copy is required. The library is replaced'
+            ' atomically and cancelled imports change nothing.',
+          ),
+        ],
+      ),
+      count: diagnostics.isEmpty ? 1 : diagnostics.length,
+      rowBuilder: (context, index) {
+        if (diagnostics.isEmpty) {
+          return const Text('No skipped Markdown files.');
+        }
+        final diagnostic = diagnostics[index];
+        return Text(
+          '${diagnostic.relativePath}: ${diagnostic.code.name}',
+          key: ValueKey(
+            'transfer-directory-diagnostic-${diagnostic.relativePath}',
+          ),
+        );
+      },
+      continueKey: const Key('transfer-directory-replace'),
+      continueLabel: 'Replace library',
+      onContinue: () =>
+          _runOperationGuarded(() => widget.transfer.applyDirectoryImport()),
+    );
   }
 
   /// Presents the source review with explicit decisions and predictions.
@@ -638,6 +724,62 @@ final class _LibraryTransferScreenState extends State<LibraryTransferScreen> {
           key: const Key('transfer-restore-done-button'),
           onPressed: _finishSummary,
           child: const Text('Done'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDirectoryDone(LibraryTransferDirectoryDone state) {
+    return Column(
+      key: const Key('transfer-directory-done'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Library replaced', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 12),
+        Text('Folder: ${state.folderName}'),
+        Text(
+          'Imported entries: ${state.entriesImported}, categories:'
+          ' ${state.categoriesImported}, tags: ${state.tagsImported}.',
+        ),
+        Text(
+          'Skipped Markdown files: ${state.skippedCount},'
+          ' ignored non-Markdown files: ${state.ignoredNonMarkdownCount}.',
+        ),
+        const SizedBox(height: 16),
+        FilledButton(
+          key: const Key('transfer-directory-done-button'),
+          onPressed: _finishSummary,
+          child: const Text('Done'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDirectoryRefused(LibraryTransferDirectoryRefused state) {
+    return Column(
+      key: const Key('transfer-directory-refused'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Folder import refused',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'No valid Markdown prompts were found in "${state.folderName}".'
+          ' Nothing was changed.',
+          key: const Key('transfer-directory-refused-message'),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Skipped Markdown files: ${state.skippedCount},'
+          ' ignored non-Markdown files: ${state.ignoredNonMarkdownCount}.',
+        ),
+        const SizedBox(height: 16),
+        TextButton(
+          key: const Key('transfer-directory-refused-back'),
+          onPressed: () => widget.transfer.cancel(),
+          child: const Text('Back'),
         ),
       ],
     );

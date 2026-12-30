@@ -46,7 +46,7 @@ Dates use YYYY-MM-DDTHH:mm:ssZ, years 0001–9999. Impossible calendar days, 24:
 
 ## Resource limits
 
-Default DocumentLimits: 33 554 432 input or output bytes, container depth 32 and 4096 keys per JSON object. Every limit is positive and can be reduced for tests. A root object or array has depth 1. JSON output size includes the final LF. JSON limits apply to input and canonical output. Markdown is limited by output bytes; there is no Markdown import codec.
+Default DocumentLimits: 33 554 432 input or output bytes, container depth 32 and 4096 keys per JSON object. Every limit is positive and can be reduced for tests. A root object or array has depth 1. JSON output size includes the final LF. JSON limits apply to input and canonical output. Markdown export is limited by output bytes; Markdown directory import reads plain prompt files under one total byte budget and does not restore the exported Markdown backup document.
 
 The streaming builder stops accumulating when a limit is exceeded and returns no partial result. These are document limits, not a storage entry limit or a guarantee of low memory usage: snapshots and decoded objects also consume memory. Measurement of the user library and iPhone behavior belongs to end-to-end acceptance.
 

@@ -1,16 +1,16 @@
 # Library transfer architecture
 
-Library transfer provides a portable JSON backup, whole-library restoration, readable Markdown export and reviewed Raycast snippet import. These operations use local files and the existing Drift repository. Cloud synchronization, encrypted Raycast configuration files, automatic backups and execution of Raycast placeholders are outside this contract.
+Library transfer provides a portable JSON backup, whole-library restoration, readable Markdown export, reviewed Raycast snippet import and reviewed Markdown prompt directory import. These operations use local files and the existing Drift repository. Cloud synchronization, encrypted Raycast configuration files, automatic backups and execution of Raycast placeholders are outside this contract.
 
 ## Layers
 
 | Layer | Responsibility | Source |
 |---|---|---|
-| Portable documents | Strict JSON validation, canonical serialization, Markdown export and Raycast row parsing | `src/lib/src/library/transfer/` |
-| Preview plans | Immutable comparison of full snapshots and per-row import decisions | `src/lib/src/library/transfer/library_transfer_plan.dart` |
-| Persistence | Consistent snapshots, transactional freshness checks, atomic replacement and import | `src/lib/src/library/data/` |
+| Portable documents | Strict JSON validation, canonical serialization, Markdown export, Markdown directory parsing and Raycast row parsing | `src/lib/src/library/transfer/` |
+| Preview plans | Immutable comparison of full snapshots, per-row import decisions and directory replacement plans | `src/lib/src/library/transfer/library_transfer_plan.dart`, `src/lib/src/library/transfer/markdown_directory_import.dart` |
+| Persistence | Consistent snapshots, transactional freshness checks, atomic replacement, usage-preserving replacement and import | `src/lib/src/library/data/` |
 | Operation and interface | Preparation, review, backup verification, maintenance barriers, application and result | `src/lib/src/library/presentation/transfer/` |
-| Document boundary | File selection and typed native export outcomes | `src/lib/src/platform/documents/` |
+| Document boundary | File and directory selection and typed native export outcomes | `src/lib/src/platform/documents/` |
 | Apple adapters | macOS save panel and iOS document export lifecycle | `src/macos/Runner/DocumentExportPlugin.swift`, `src/ios/Runner/DocumentExportPlugin.swift` |
 | Composition | Creates the platform implementations and owns ordered teardown | `src/lib/src/app/composition_root.dart` |
 
@@ -26,6 +26,8 @@ Usage aggregates (copy count and last copy timestamp) and timestamped copy event
 
 Raycast import adds explicitly selected rows. It never silently overwrites a conflicting entry. Exact duplicates are skipped with a reason; conflicts require a deliberate add-as-new choice, and unknown fields require consent to import only supported fields. Invalid rows remain visible for review, while invalid document syntax rejects the entire input. Outcome counts account for every source row; warnings are independent of those outcomes. Newly imported entries receive new IDs and import timestamps, no category or tags, false favorite/archive flags and null copy timestamps.
 
+Markdown directory import scans one selected directory through the platform boundary, skipping hidden entries, symlinks and non-Markdown files while counting ignored non-Markdown files and enforcing one 32 MiB total byte budget before decoding. The pure parser treats each top-level subdirectory name as a category, deduplicated by normalized name, and root files as uncategorized; deeper paths keep the full normalized POSIX relative path as the entry source key. Optional leading front matter supplies a case-insensitive Title and Tags, with inline or multiline tag lists; the body remains exact literal text, and files with invalid UTF-8 or an empty body are reported only by path and skip reason. The preview lists the folder name, counts to remove and import and content-free diagnostics. A single explicit Replace library confirmation replaces the library atomically without an external backup copy and resets search, filters, selection, mode and scroll on both surfaces. Replacement is refused when no valid entry exists; cancellation, unavailability or library movement leaves the library unchanged. Usage aggregates and copy events stay keyed by source path first and normalized category and title second so accumulated copy counts and timestamps survive directory replacement.
+
 An unchanged keyword remains exact when another entry field is edited. Intentional keyword editing follows the editor's normalization contract. No imported flag or origin-specific update policy is required. Body text and placeholders remain literal.
 
 ## Operation ownership
@@ -36,7 +38,7 @@ After successful replacement, stale search, filters, selection, mobile mode and 
 
 ## Native document flows
 
-Import reads one selected JSON file into operation-owned bytes; it does not retain arbitrary external paths. macOS export uses a save panel and non-overwriting creation, verifies the new bytes before success and removes a partial file only when ownership is established. A preflight existence check alone does not provide overwrite protection.
+Import reads one selected JSON file into operation-owned bytes; it does not retain arbitrary external paths. Markdown directory import uses the system directory picker on macOS, which is compatible with the sandboxed user-selected file entitlement; platforms without directory picking report the capability as unavailable. Scanning reads only visible non-hidden regular files and never follows symlinks or retains the selected path after planning. macOS export uses a save panel and non-overwriting creation, verifies the new bytes before success and removes a partial file only when ownership is established. A preflight existence check alone does not provide overwrite protection.
 
 iOS exports a temporary copy through the system document picker. The adapter owns the active dialog, operation identity and source file. Late callbacks must not complete a newer operation; cleanup waits until the system releases the file. UIKit presentation is asynchronous, so a synchronous presentation check is not proof of later acceptance, and a timeout must not remove a file still in use. Reading a returned URL requires balanced security-scoped access.
 
