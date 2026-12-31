@@ -93,7 +93,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for bug reports, focused changes and loca
 
 ## Data and platform limits
 
-The library is stored locally. Exported JSON and Markdown are unencrypted and contain library text; protect them accordingly. Transfer documents are limited to 32 MiB. Cloud synchronization and integration with third-party storage providers are not implemented; native file flows determine available destinations. macOS VoiceOver during transfer, live macOS Markdown folder import on real data, physical iPad, iOS 15 and distribution remain unverified. See [known limitations](docs/known-limitations.md) and the [verification contract](docs/testing/library-portability.md).
+The library is stored locally. Exported JSON and Markdown are unencrypted and contain library text; protect them accordingly. Transfer documents are limited to 32 MiB. Cloud synchronization and integration with third-party storage providers are not implemented; native file flows determine available destinations. macOS VoiceOver during transfer, physical iPad, iOS 15 and distribution remain unverified. See [known limitations](docs/known-limitations.md) and the [verification contract](docs/testing/library-portability.md).
 
 ## License
 
